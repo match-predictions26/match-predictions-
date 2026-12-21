@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0f12">
+<script>document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"</script>
+<title>توقعات المباريات</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0f12;--card:#17181d;--ink:#f3f1ea;--soft:#22242b;--line:#2d3038;--mute:#8d919b;--accent:#e6b84a;--on-accent:#17181d;--ok:#4cc27f;--red:#ff6b61;--prize-bg:#3a2f10;--prize-ink:#f0c860}
+html[data-theme=blue]{--bg:#0a1a3f;--card:#10275c;--ink:#ffffff;--soft:#0b1f4d;--line:#25408a;--mute:#9db0dd;--accent:#ff8a1f;--on-accent:#0a1a3f;--ok:#52d68a;--red:#ff7a70;--prize-bg:#5a3a10;--prize-ink:#ffb561}
+html[data-theme=red]{--bg:#5c0b16;--card:#7a1220;--ink:#fff5f2;--soft:#6a0f1c;--line:#a02234;--mute:#e0a3aa;--accent:#ffd166;--on-accent:#5c0b16;--ok:#6fe3a1;--red:#ffb4ab;--prize-bg:#6b4a12;--prize-ink:#ffd166}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Readex Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+header{text-align:center;padding:38px 16px 18px}
+h1{font-size:1.8rem;font-weight:700;letter-spacing:-.01em}
+.sub{font-weight:300;color:var(--mute);margin-top:6px;font-size:.92rem}
+.themes{display:flex;gap:12px;justify-content:center;margin-top:16px}
+.themes button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.themes button.on{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:8px 16px 50px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
+input,button{font:inherit;color:inherit}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=datetime-local]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin:6px 0}
+input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:12px 20px;border-radius:10px;font-weight:600;cursor:pointer}
+.btn.amber{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.ghost{background:transparent;color:var(--mute);font-weight:400}
+.btn.red{background:rgba(255,107,97,.16);color:var(--red);border-color:transparent}
+.btn.sm{padding:6px 12px;font-size:.85rem;border-radius:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.err{color:var(--red);margin-top:8px;font-size:.9rem;min-height:1.2em}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tabs button{padding:10px 2px;border:0;background:none;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center}
+.team{font-weight:600;font-size:1.05rem;display:flex;flex-direction:column;align-items:center;gap:6px}
+.logo{width:56px;height:56px;object-fit:contain;display:block}
+.score{display:flex;gap:8px;align-items:center}
+.score input{width:56px;height:64px;text-align:center;font-size:1.9rem;font-weight:700;background:var(--soft);color:var(--accent);border:1px solid var(--line);border-radius:12px;padding:0;margin:0}
+.score input:disabled{opacity:.55}
+.score span{color:var(--mute);font-size:1.4rem}
+.meta{font-size:.82rem;color:var(--mute);text-align:center;margin-top:12px}
+.final{background:var(--accent);color:var(--on-accent);border-radius:12px;padding:8px 16px;font-weight:700;font-size:1.4rem}
+.pts{color:var(--ok);font-weight:700}
+.done{display:inline-block;background:rgba(76,194,127,.16);color:var(--ok);font-weight:600;border-radius:8px;padding:4px 12px;margin-inline-end:6px}
+.lb{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lb:last-child{border:0}
+.rank{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--ink);display:grid;place-items:center;font-weight:600}
+.lb:first-child .rank{background:var(--accent);color:var(--on-accent)}
+.lb.me{background:var(--soft);border-radius:10px;padding-inline:10px;border-bottom-color:transparent}
+.nm{flex:1;font-weight:600}
+.empty{text-align:center;color:var(--mute);padding:24px 0}
+.prize{display:inline-block;background:var(--prize-bg);color:var(--prize-ink);font-weight:600;border-radius:6px;padding:2px 10px;margin-right:6px}
+.lgrow{display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.lgrow img{width:44px;height:44px;object-fit:contain;background:var(--soft);border-radius:8px;border:1px solid var(--line)}
+.lgrow input[type=file]{font-size:.8rem;max-width:190px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><h1>توقعات المباريات</h1><p class="sub" id="who">ادخل بالكود وتوقّع النتائج</p><div class="themes" id="themes">
+<button data-th="dark" aria-label="غامق وذهبي" style="background:linear-gradient(135deg,#0e0f12 50%,#e6b84a 50%)"></button>
+<button data-th="blue" aria-label="أزرق وبرتقالي" style="background:linear-gradient(135deg,#0a1a3f 50%,#ff8a1f 50%)"></button>
+<button data-th="red" aria-label="أحمر وذهبي" style="background:linear-gradient(135deg,#5c0b16 50%,#ffd166 50%)"></button></div></header>
+<div class="wrap">
+<main id="app"><p class="empty">جاري التحميل…</p></main>
+<p class="sub" style="text-align:center;margin-top:30px;font-size:.8rem;color:var(--mute)">Powered by Abdulhadi</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ===== عدّل هذه الإعدادات ===== */
+const FIREBASE_CONFIG = { apiKey:"AIzaSyCBQ84FDHorzK3rD2z0TnPlKvMeKVPIonY", authDomain:"hadi-36298.firebaseapp.com", projectId:"hadi-36298" };
+const ADMIN_EMAIL = "abdulhadialialbader@gmail.com";
+/* ============================== */
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth(), fs = firebase.firestore();
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf = n => n.trim().toLowerCase().replace(/\s+/g,' ').replace(/\//g,'_');
+const dtl = ms => { const d = new Date(ms); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
+const nextHour = () => Math.ceil((Date.now()+1)/3600000)*3600000;
+const fmt = ms => isNaN(new Date(ms)) ? '' : new Date(ms).toLocaleString('ar-SA',{weekday:'long',hour:'2-digit',minute:'2-digit',day:'numeric',month:'long'});
+const dl = m => m.deadline || m.time;
+const today = () => dtl(Date.now()).slice(0,10);
+const hhmm = ms => dtl(ms).slice(11,16);
+const defTime = () => { const n = nextHour(); return dtl(n).slice(0,10) === today() ? hhmm(n) : '23:59'; };
+let draft = {h:'',a:'',dt:'',t:'',s:'',e:'',p:false,n:'',x:false,hl:'',al:''};
+const num = v => { const n = parseInt(v,10); return Number.isInteger(n) && n>=0 ? n : null; };
+
+/* ===== الشعارات ===== */
+const logo = u => u ? `<img class="logo" src="${esc(u)}" alt="">` : '';
+// يصغّر الصورة إلى 128px ويحفظها كنص (بدون Storage)
+const readLogo = file => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onerror = () => rej(new Error('read'));
+  fr.onload = () => {
+    const img = new Image();
+    img.onerror = () => rej(new Error('img'));
+    img.onload = () => {
+      const S = 128, r = Math.min(S/img.width, S/img.height, 1);
+      const w = Math.round(img.width*r), h = Math.round(img.height*r);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      res(c.toDataURL('image/png'));
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+});
+// لو الفريق له شعار في مباراة سابقة نعيد استخدامه
+const logoFor = (name, side) => {
+  const k = keyOf(name);
+  for (const m of Object.values(data.matches)) {
+    if (m.home && keyOf(m.home) === k && m.homeLogo) return m.homeLogo;
+    if (m.away && keyOf(m.away) === k && m.awayLogo) return m.awayLogo;
+  }
+  return '';
+};
+
+let user = null, isAdmin = false, tab = 'matches', authErr = '', showAdminLogin = false;
+let me = localStorage.getItem('player_name') || '', pcode = localStorage.getItem('player_code') || '';
+if (me && !pcode) me = '';
+let data = {players:{}, matches:{}, preds:{}, codes:{}, rounds:{}};
+
+auth.onAuthStateChanged(u => {
+  if (!u) { auth.signInAnonymously().catch(e => { authErr = e.code || 'unknown'; render(true); }); return; }
+  const wasAdmin = isAdmin;
+  user = u; isAdmin = !!u.email && u.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  if (isAdmin) { showAdminLogin = false; if (!wasAdmin) tab = 'admin'; }
+  checkMine(); listenPreds(); listenShared(); listenCodes(); render(true); autoImport();
+});
+
+setTimeout(() => { if (!user && !authErr) { authErr = 'timeout'; render(true); } }, 8000);
+let unsubPreds = null, predsFor = '';
+function listenPreds(){
+  const who = isAdmin ? 'admin' : user.uid;
+  if (who === predsFor) return;
+  predsFor = who;
+  if (unsubPreds) unsubPreds();
+  data.preds = {};
+  const q = isAdmin ? fs.collection('preds') : fs.collection('preds').where('uid','==',user.uid);
+  unsubPreds = q.onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.preds = o; render(); }, () => {});
+}
+let sharedOn = false;
+function listenShared(){ if (sharedOn) return; sharedOn = true;
+fs.collection('rounds').onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.rounds = o; render(); }, () => {});
+['matches','players'].forEach(c => fs.collection(c).onSnapshot(
+  s => { const o = {}; s.forEach(d => o[d.id] = d.data()); if (c==='matches') { removedIds = new Set(); Object.keys(o).forEach(id => { if (o[id].removed) { removedIds.add(id); delete o[id]; } }); } data[c] = o; if (c==='players') checkMine(); if (c==='matches') { matchesReady = true; autoImport(); } render(); },
+  () => { $('#app').innerHTML = '<p class="empty">تعذر الاتصال بقاعدة البيانات. تأكد من الإعدادات والقواعد.</p>'; })); }
+
+// لو الاسم المحفوظ صار مرتبطًا بجهاز آخر أو فكّه المشرف، نرجع لشاشة الدخول
+function checkMine(){ watchCode(); }
+function forget(){ localStorage.removeItem('player_name'); localStorage.removeItem('player_code'); me=''; pcode=''; watchCode(); }
+// لو الكود انسحب لجهاز ثاني أو غيّره المشرف، نطلّع هذا الجهاز
+let unsubCode = null, watchedKey = '';
+function watchCode(){
+  if (!user || !pcode || isAdmin) { if (unsubCode) { unsubCode(); unsubCode = null; } watchedKey = ''; return; }
+  const key = pcode + '|' + user.uid;
+  if (key === watchedKey) return;
+  watchedKey = key; if (unsubCode) unsubCode();
+  unsubCode = fs.collection('codes').doc(pcode).onSnapshot(s => {
+    if (!s.exists || s.data().uid !== user.uid) { forget(); render(true); }
+  }, () => {});
+}
+let unsubCodes = null;
+function listenCodes(){
+  if (!isAdmin) { if (unsubCodes) { unsubCodes(); unsubCodes = null; } data.codes = {}; return; }
+  if (unsubCodes) return;
+  unsubCodes = fs.collection('codes').onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.codes = o; render(); }, () => {});
+}
+const genCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(6); crypto.getRandomValues(r); return Array.from(r, x => A[x % A.length]).join(''); };
+const codeOf = k => (Object.entries(data.codes).find(([c,v]) => v.p === k) || [''])[0];
+
+async function claim(raw){
+  const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if (!code || !user) return 'اكتب الكود أولًا';
+  const ref = fs.collection('codes').doc(code); let nm = '';
+  try {
+    await fs.runTransaction(async t => {
+      const s = await t.get(ref);
+      if (!s.exists) throw new Error('nocode');
+      nm = s.data().name;
+      t.update(ref, {uid:user.uid});
+    });
+  } catch(e){
+    return e.message === 'nocode' ? 'الكود غير صحيح' : 'تعذر الدخول. تأكد من الاتصال ومن القواعد. (' + (e.code || e.message) + ')';
+  }
+  me = nm; pcode = code; localStorage.setItem('player_name', me); localStorage.setItem('player_code', code); watchCode();
+  return '';
+}
+
+function score(m, p){
+  if (!m.result || !p || m.old) return 0;
+  const {h,a} = m.result;
+  const k = m.double ? 2 : 1;
+  if (p.h===h && p.a===a) return 3*k;
+  return Math.sign(p.h-p.a) === Math.sign(h-a) ? k : 0;
+}
+function board(){
+  return Object.entries(data.players).map(([k,p]) => ({name:p.name||k, pts:p.pts||0})).sort((a,b)=>b.pts-a.pts);
+}
+async function recompute(){
+  const t = {};
+  Object.keys(data.players).forEach(k => t[k] = 0);
+  Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) t[p.p] += score(m,p); });
+  const b = fs.batch();
+  Object.entries(t).forEach(([k,v]) => { if ((data.players[k].pts||0) !== v) b.update(fs.collection('players').doc(k), {pts:v}); });
+  await b.commit();
+}
+function predList(id){
+  const ps = Object.entries(data.preds).filter(([d,p]) => p.m === id);
+  const rows = ps.map(([d,p]) => `<div class="lb"><div class="nm">${esc((data.players[p.p]&&data.players[p.p].name)||p.p)}</div><div class="pts" style="color:var(--accent)">${p.h} - ${p.a}</div><button class="btn red sm" data-delpred="${esc(d)}">حذف</button></div>`).join('');
+  return `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px"><div class="row between"><div class="meta" style="margin:6px 0">${ps.length} توقع</div>${ps.length?`<button class="btn red sm" data-resetm="${id}">حذف كل التوقعات</button>`:''}</div>${rows}</div>`;
+}
+const locked = m => m.locked === true || !!m.result || (dl(m) && Date.now() >= dl(m));
+const notOpen = m => !!m.opens && Date.now() < m.opens;
+
+function render(force){
+  const app = $('#app'), ae = document.activeElement;
+  if (!force && ae && ae.tagName==='INPUT' && app.contains(ae)) return;
+  if (!force && user && ((showAdminLogin && !isAdmin) || (!me && !isAdmin))) return; // شاشات الدخول ثابتة: لا تمسح اللي كتبه المستخدم
+  $('#who').textContent = me ? 'أهلًا '+me : 'ادخل بالكود وتوقّع النتائج';
+  if (!user) {
+    if (authErr) {
+      const hints = {
+        'auth/operation-not-allowed': 'فعّل Anonymous من Firebase: Authentication ثم Sign-in method.',
+        'auth/admin-restricted-operation': 'فعّل Anonymous من Firebase: Authentication ثم Sign-in method.',
+        'auth/invalid-api-key': 'مفتاح apiKey في أعلى الملف غير صحيح.',
+        'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'مفتاح apiKey في أعلى الملف غير صحيح.',
+        'auth/configuration-not-found': 'فعّل Authentication في مشروع Firebase (Get started).',
+        'timeout': 'تأخر الاتصال بـ Firebase. تأكد من الإنترنت ومن إعدادات الملف.'
+      };
+      app.innerHTML = '<div class="card"><p class="err" style="min-height:0">تعذر تسجيل الدخول</p><p class="sub">' + esc(hints[authErr] || 'راجع إعدادات Firebase في أعلى الملف.') + '</p><p class="sub" dir="ltr" style="font-size:.75rem">' + esc(authErr) + '</p></div>';
+    }
+    return;
+  }
+  if (showAdminLogin && !isAdmin) { app.innerHTML = adminLoginView(); bind(); return; }
+  if (!me && !isAdmin) { app.innerHTML = loginView(); bind(); return; }
+  app.innerHTML = `
+    <div class="tabs">
+      <button class="${tab==='matches'?'on':''}" data-tab="matches">المباريات</button>
+      <button class="${tab==='board'?'on':''}" data-tab="board">الترتيب</button>
+      ${isAdmin?`<button class="${tab==='admin'?'on':''}" data-tab="admin">المشرف</button>`:''}
+    </div>
+    ${tab==='admin'&&isAdmin?adminView():tab==='board'?boardView():matchesView()}
+    <div class="row between" style="margin-top:18px">
+      ${me?'<button class="btn ghost sm" id="out">خروج</button>':'<span></span>'}
+      ${isAdmin?'<button class="btn ghost sm" id="aout">خروج المشرف</button>':'<button class="btn ghost sm" id="ain">دخول المشرف</button>'}
+    </div>`;
+  bind();
+}
+
+function loginView(){
+  return `<div class="card"><label>كود الدخول</label>
+    <input type="text" id="nm" maxlength="12" dir="ltr" style="text-align:center;letter-spacing:.2em;text-transform:uppercase" placeholder="------" autocomplete="off" autocapitalize="characters">
+    <p class="sub" style="font-size:.8rem;color:var(--mute)">اكتب الكود اللي عطاك إياه المشرف. الكود مربوط بحسابك فقط.</p>
+    <div class="err" id="err"></div>
+    <div class="row" style="margin-top:8px"><button class="btn amber" id="go">دخول</button><button class="btn ghost" id="ain">دخول المشرف</button></div></div>`;
+}
+
+function matchesView(){
+  if (!me) return '<p class="empty">ادخل بالكود لتبدأ التوقع.</p>';
+  const list = Object.entries(data.matches).filter(([,m]) => !m.old && !m.hidden && !(m.result && m.time && dtl(m.time).slice(0,10) < today())).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
+  if (!list.length) return '<p class="empty">ما فيه مباريات حاليًا. ينتظر المشرف يضيفها.</p>';
+  const k = keyOf(me);
+  const cards = list.map(([id,m]) => {
+    const p = data.preds[id+'_'+k], early = notOpen(m), lock = locked(m) || early;
+    const when = m.time ? fmt(m.time) : '';
+    const dlLine = (!m.result && !lock && dl(m)) ? `<div class="meta" style="margin-top:4px">آخر وقت للتوقع: ${fmt(dl(m))}</div>` : '';
+    const mid = m.result ? `<span class="final">${m.result.h} - ${m.result.a}</span>`
+      : `<div class="score"><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="h" value="${p?p.h:''}" ${lock?'disabled':''}><span>:</span><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="a" value="${p?p.a:''}" ${lock?'disabled':''}></div>`;
+    const doneTag = p ? `<span class="done">✓ تم التوقع · ${p.h}-${p.a}</span>` : '';
+    const note = m.result ? (p ? `توقعك ${p.h}-${p.a} · <span class="pts">+${score(m,p)}</span>` : 'ما توقعت هذي المباراة')
+      : lock ? 'أُغلق التوقع' + (p ? ' · ' + doneTag : '') : `${doneTag}<button class="btn amber sm" data-save="${id}">${p?'تعديل التوقع':'حفظ التوقع'}</button>`;
+    const h = `<div class="card"><div class="teams"><div class="team">${logo(m.homeLogo)}<span>${esc(m.home||'')}</span></div>${mid}<div class="team">${logo(m.awayLogo)}<span>${esc(m.away||'')}</span></div></div><div class="meta">${when}${m.double?'<span class="prize">جائزة مضاعفة ×2</span>':m.prize?'<span class="prize">عليها جائزة</span>':''}</div>${m.note?`<div class="meta" style="margin-top:4px">${esc(m.note)}</div>`:''}${dlLine}<div class="meta">${early && !m.result ? 'يفتح التوقع: ' + fmt(m.opens) : note}</div></div>`;
+    return {d: m.time ? dtl(m.time).slice(0,10) : '', h};
+  });
+  let last = null;
+  return cards.map(c => {
+    const hd = c.d !== last ? `<div style="margin:20px 4px 10px;font-weight:600;color:var(--accent)">${dayLabel(c.d)}</div>` : '';
+    last = c.d; return hd + c.h;
+  }).join('');
+}
+
+function dayLabel(d){
+  if (!d) return 'بدون تاريخ';
+  const dateTxt = new Date(d + 'T12:00').toLocaleDateString('ar-SA', {weekday:'long', day:'numeric', month:'long'});
+  const mute = t => ` <span style="font-weight:300;color:var(--mute);font-size:.85rem">${t}</span>`;
+  if (d === today()) return 'مباريات اليوم' + mute(dateTxt);
+  if (d === dtl(Date.now() + 86400000).slice(0,10)) return 'مباريات الغد' + mute(dateTxt);
+  return 'مباريات ' + dateTxt;
+}
+
+function roundsView(){
+  const rs = Object.values(data.rounds).filter(r => r && r.winners && r.winners.length).sort((a,b) => b.at - a.at);
+  if (!rs.length) return '';
+  return `<div class="card" style="margin-top:14px"><b>سجل الفائزين</b>${rs.map(r => `<div class="lb"><div class="nm">🏆 ${r.winners.map(w => esc(w.name)).join(' و ')}<div class="meta" style="text-align:right;margin:2px 0 0">${esc(new Date(r.at).toLocaleDateString('ar-SA',{day:'numeric',month:'long'}))}</div></div><div class="pts">${r.winners[0].pts}</div></div>`).join('')}</div>`;
+}
+
+function boardView(){
+  const b = board();
+  if (!b.length) return '<p class="empty">ما فيه لاعبين بعد.</p>';
+  return `<div class="card">${b.map((r,i)=>`<div class="lb ${keyOf(r.name)===keyOf(me)?'me':''}"><div class="rank">${i+1}</div><div class="nm">${esc(r.name)}</div><div class="pts">${r.pts}</div></div>`).join('')}</div>
+  <p class="sub" style="font-size:.8rem;text-align:center;color:var(--mute)">3 نقاط للنتيجة الصحيحة، ونقطة لتوقع الفائز أو التعادل. والمباريات بجائزة مضاعفة نقاطها ×2.</p>${roundsView()}`;
+}
+
+/* ===== جلب مباريات اليوم تلقائيًا (ESPN) ===== */
+// لإضافة نادي: 'الاسم بالعربي':'اسمه بالإنجليزي في ESPN'
+const CLUBS = {'الهلال':'Al Hilal','النصر':'Al Nassr','الاتحاد':'Al Ittihad','الأهلي':'Al Ahli','الشباب':'Al Shabab','القادسية':'Al Qadsiah','الاتفاق':'Al Ettifaq','التعاون':'Al Taawoun',
+  'ريال مدريد':'Real Madrid','برشلونة':'Barcelona','أتلتيكو مدريد':'Atlético Madrid','ليفربول':'Liverpool','مانشستر سيتي':'Manchester City','مانشستر يونايتد':'Manchester United','أرسنال':'Arsenal','تشيلسي':'Chelsea',
+  'بايرن ميونخ':'Bayern Munich','باريس سان جيرمان':'Paris Saint-Germain','يوفنتوس':'Juventus','ميلان':'AC Milan','إنتر ميلان':'Internazionale'};
+const LEAGUES = ['ksa.1','ksa.kings.cup','afc.champions','eng.1','eng.fa','eng.league_cup','esp.1','esp.copa_del_rey','esp.super_cup','ita.1','ger.1','fra.1','uefa.champions','uefa.europa','fifa.cwc',
+  'ksa.super_cup','afc.cup','eng.charity','ita.coppa_italia','ita.super_cup','ger.dfb_pokal','ger.super_cup','fra.coupe_de_france','fra.super_cup',
+  'uefa.europa.conf','uefa.super_cup','fifa.intercontinental_cup','club.friendly'];
+const norm = n => String(n).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'').replace(/saudi|fc$/g,'');
+// أسماء الخصوم: 'اسمه في ESPN':'بالعربي'
+const OTHERS = {'Al Fateh':'الفتح','Al Fayha':'الفيحاء','Al Feiha':'الفيحاء','Al Khaleej':'الخليج','Al Riyadh':'الرياض','Al Kholood':'الخلود','Al Khulood':'الخلود','Al Okhdood':'الأخدود','Al Akhdoud':'الأخدود','Damac':'ضمك','Dhamk':'ضمك','Al Wehda':'الوحدة','Al Wahda':'الوحدة','Al Raed':'الرائد','Al Najma':'النجمة','Al Najmah':'النجمة','Al Hazem':'الحزم','Al Hazm':'الحزم','NEOM':'نيوم','Neom SC':'نيوم','Al Faisaly':'الفيصلي','Al Orobah':'العروبة','Abha':'أبها','Al Diriyah':'الدرعية','Al Ula':'العلا','Al Ain':'العين','Sharjah':'الشارقة','Al Sadd':'السد','Al Duhail':'الدحيل','Al Gharafa':'الغرافة','Aston Villa':'أستون فيلا','Tottenham Hotspur':'توتنهام','Newcastle United':'نيوكاسل','West Ham United':'وست هام','Everton':'إيفرتون','Brighton & Hove Albion':'برايتون','Brentford':'برينتفورد','AFC Bournemouth':'بورنموث','Bournemouth':'بورنموث','Fulham':'فولهام','Crystal Palace':'كريستال بالاس','Nottingham Forest':'نوتنغهام فورست','Leeds United':'ليدز','Sunderland':'سندرلاند','Coventry City':'كوفنتري','Ipswich Town':'إيبسويتش','Hull City':'هال سيتي','Athletic Club':'أتلتيك بلباو','Sevilla':'إشبيلية','Real Betis':'ريال بيتيس','Valencia':'فالنسيا','Villarreal':'فياريال','Real Sociedad':'ريال سوسيداد','Celta Vigo':'سيلتا فيغو','Getafe':'خيتافي','Osasuna':'أوساسونا','Rayo Vallecano':'رايو فاييكانو','Espanyol':'إسبانيول','Alavés':'ألافيس','Elche':'إلتشي','Levante':'ليفانتي','Deportivo La Coruña':'ديبورتيفو','Racing Santander':'راسينغ سانتاندير','Málaga':'مالقا','Napoli':'نابولي','AS Roma':'روما','Roma':'روما','Lazio':'لاتسيو','Atalanta':'أتالانتا','Fiorentina':'فيورنتينا','Borussia Dortmund':'دورتموند','Bayer Leverkusen':'ليفركوزن','RB Leipzig':'لايبزيغ','Eintracht Frankfurt':'فرانكفورت','Marseille':'مارسيليا','AS Monaco':'موناكو','Monaco':'موناكو','Lyon':'ليون','Lille':'ليل','FC Porto':'بورتو','Benfica':'بنفيكا','Sporting CP':'سبورتينغ لشبونة','Ajax Amsterdam':'أياكس','Ajax':'أياكس'};
+const myClubs = () => { try { return JSON.parse(localStorage.getItem('my_clubs')) || []; } catch(e){ return []; } };
+const seenIds = () => { try { return JSON.parse(localStorage.getItem('seen_espn')) || []; } catch(e){ return []; } };
+const arName = n => Object.keys(CLUBS).find(k => norm(CLUBS[k]) === norm(n)) || OTHERS[Object.keys(OTHERS).find(k => norm(k) === norm(n))] || n;
+let removedIds = new Set(), matchesReady = false, autoDone = false, importing = false, importMsg = '', importList = [];
+
+async function importToday(auto){
+  if (importing || !isAdmin) return;
+  const mine = myClubs().map(clubNorm).filter(Boolean);
+  if (!mine.length) { if (!auto) alert('اختر ناديًا واحدًا على الأقل'); return; }
+  importing = true; importMsg = 'جاري جلب المباريات…'; render(true);
+  const ymd = off => dtl(Date.now() + off*86400000).slice(0,10).replace(/-/g,'');
+  let ok = 0, added = 0, found = 0, why = '';
+  const seen = new Set(seenIds());
+  const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  const done = new Set(), list = [];
+  const get = async path => {
+    try {
+      const r = await fetch(API + path);
+      if (!r.ok) { why = 'HTTP ' + r.status; return null; }
+      return await r.json();
+    } catch(e){ why = e.message; return null; }
+  };
+  const handle = async ev => {
+    try {
+      const c = (ev.competitions || [])[0]; if (!c) return;
+      const h = c.competitors.find(x => x.homeAway === 'home'), a = c.competitors.find(x => x.homeAway === 'away');
+      const time = new Date(ev.date).getTime();
+      if (!h || !a || !(time > Date.now() && time <= Date.now() + 7*86400000)) return;
+      if (!mine.includes(norm(h.team.displayName)) && !mine.includes(norm(a.team.displayName))) return;
+      const id = 'espn_' + ev.id;
+      if (done.has(id)) return;
+      done.add(id); found++;
+      list.push({time, text: arName(h.team.displayName) + ' × ' + arName(a.team.displayName) + ' — ' + fmt(time)});
+      const home = arName(h.team.displayName), away = arName(a.team.displayName);
+      const old = data.matches[id];
+      if (old) {
+        if (old.home !== home || old.away !== away) await fs.collection('matches').doc(id).update({home, away});
+        return;
+      }
+      if (auto && (removedIds.has(id) || seen.has(id))) return;
+      // لا نكرر مباراة أضفتها يدويًا
+      if (Object.values(data.matches).some(m => m.home === home && m.away === away && dtl(m.time).slice(0,10) === dtl(time).slice(0,10))) return;
+      const doc = {home, away, time, locked:false, result:null, prize:false};
+      const logoOf = t => t.logo || (t.logos && t.logos[0] && t.logos[0].href);
+      if (logoOf(h.team)) doc.homeLogo = logoOf(h.team);
+      if (logoOf(a.team)) doc.awayLogo = logoOf(a.team);
+      await fs.collection('matches').doc(id).set(doc);
+      seen.add(id); added++;
+    } catch(e){ why = e.code || e.message; console.warn(e); }
+  };
+  const run = async j => { if (!j) return; ok++; for (const ev of j.events || []) await handle(ev); };
+
+  // ١) جدول كل نادي مختار (كل بطولاته)
+  const ids = new Set((await loadTeams()).filter(t => mine.includes(norm(t.displayName))).map(t => t.id));
+  for (const t of ids) await run(await get(`all/teams/${t}/schedule?fixture=true`));
+  // ٢) احتياط: البحث في البطولات يومًا بيوم، على دفعات
+  const jobs = LEAGUES.flatMap(lg => [-1,0,1,2,3,4,5,6,7].map(off => `${lg}/scoreboard?dates=${ymd(off)}`));
+  for (let i = 0; i < jobs.length; i += 12) for (const j of await Promise.all(jobs.slice(i, i+12).map(get))) await run(j);
+  importList = list.sort((a,b) => a.time - b.time).map(x => x.text);
+  localStorage.setItem('seen_espn', JSON.stringify([...seen].slice(-200)));
+  importMsg = !ok ? 'تعذر الاتصال بمصدر المباريات (' + esc(why) + ')' : added ? `انضافت ${added} مباراة` : found ? 'مباريات الأسبوع موجودة من قبل' : 'ما فيه مباريات لأنديتك خلال ٧ أيام';
+  importing = false; render(true);
+}
+// دليل الأندية للبحث
+const TEAM_LEAGUES = ['ksa.1','eng.1','eng.2','esp.1','ita.1','ger.1','fra.1','ned.1','por.1','tur.1','usa.1','uefa.champions','uefa.europa','afc.champions'];
+let teamsCache = null, clubQuery = '';
+const loadTeams = () => teamsCache || (teamsCache = Promise.all(TEAM_LEAGUES.map(async lg => {
+  try { const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams`); return r.ok ? (await r.json()).sports[0].leagues[0].teams.map(x => x.team) : []; }
+  catch(e){ return []; }
+})).then(l => { const all = l.flat(); if (!all.length) teamsCache = null; return all; }));
+// اسم النادي المحفوظ (عربي أو إنجليزي) إلى صيغة المطابقة
+const clubNorm = k => norm(CLUBS[k] || Object.keys(OTHERS).find(e => OTHERS[e] === k) || k);
+const saveClubs = l => localStorage.setItem('my_clubs', JSON.stringify([...new Set(l)]));
+async function searchClubs(){
+  const box = $('#clubres'); if (!box) return;
+  const q = clubQuery.trim();
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="meta">جاري البحث…</div>';
+  const all = await loadTeams();
+  if (q !== clubQuery.trim()) return;
+  const low = q.toLowerCase(), names = new Set();
+  all.forEach(t => { const ar = arName(t.displayName); if (ar.includes(q) || t.displayName.toLowerCase().includes(low)) names.add(ar); });
+  box.innerHTML = [...names].slice(0,12).map(n => `<button class="btn sm" data-add="${esc(n)}">+ ${esc(n)}</button>`).join('') || `<div class="meta">${all.length ? 'ما لقيت نادي بهذا الاسم' : 'تعذر تحميل قائمة الأندية'}</div>`;
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { saveClubs([...myClubs(), b.dataset.add]); clubQuery = ''; render(true); });
+}
+function autoImport(){ if (isAdmin && matchesReady && !autoDone) { autoDone = true; importToday(true); } }
+const importCard = () => `<div class="card"><b>مباريات الأسبوع تلقائيًا</b>
+  <input type="text" id="clubq" placeholder="ابحث عن أي نادي" value="${esc(clubQuery)}"><div class="row" id="clubres"></div>
+  <div class="row" style="margin:10px 0">${[...Object.keys(CLUBS), ...myClubs().filter(k => !CLUBS[k])].map(k => `<label class="btn sm"><input type="checkbox" data-club="${esc(k)}" ${myClubs().includes(k)?'checked':''}> ${esc(k)}</label>`).join('')}</div>
+  <button class="btn amber" id="imp" ${importing?'disabled':''}>جلب مباريات الأسبوع</button><div class="meta">${importMsg}</div>${importList.map(t => `<div class="meta">${esc(t)}</div>`).join('')}</div>`;
+
+function adminView(){
+  const ms = Object.entries(data.matches).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
+  const ps = Object.entries(data.players);
+  const prev = (id, u) => `<img id="${id}" src="${u ? esc(u) : ''}" alt="" style="${u ? '' : 'display:none'}">`;
+  return `${importCard()}<div class="card"><b>إضافة مباراة</b>
+    <input type="text" id="mh" placeholder="الفريق الأول" value="${esc(draft.h)}"><input type="text" id="ma" placeholder="الفريق الثاني" value="${esc(draft.a)}">
+    <label class="sub" style="display:block;margin-top:6px">شعار الفريق الأول (اختياري)</label>
+    <div class="lgrow">${prev('lhp', draft.hl)}<input type="file" accept="image/*" id="lh"></div>
+    <label class="sub" style="display:block;margin-top:6px">شعار الفريق الثاني (اختياري)</label>
+    <div class="lgrow">${prev('lap', draft.al)}<input type="file" accept="image/*" id="la"></div>
+    <label class="sub" style="display:block;margin-top:6px">تاريخ المباراة</label><input type="date" id="mdt" value="${draft.dt || today()}">
+    <label class="sub" style="display:block;margin-top:6px">وقت المباراة</label><input type="time" id="mt" value="${draft.t || defTime()}">
+    <label class="sub" style="display:block;margin-top:6px">بداية التوقع (اختياري، وإلا يفتح فورًا)</label><input type="time" id="ms" value="${draft.s}">
+    <label class="sub" style="display:block;margin-top:6px">نهاية التوقع (اختياري، وإلا عند وقت المباراة)</label><input type="time" id="md" value="${draft.e}">
+    <label class="sub" style="display:block;margin-top:6px">ملاحظة (اختياري)</label><input type="text" id="mn" maxlength="200" placeholder="مثال: الجائزة بطاقة شحن" value="${esc(draft.n)}">
+    <label class="row" style="margin:8px 0"><input type="checkbox" id="mp" ${draft.p?'checked':''}> عليها جائزة</label>
+    <label class="row" style="margin:8px 0"><input type="checkbox" id="mx" ${draft.x?'checked':''}> جائزة مضاعفة ×2</label>
+    <button class="btn amber" id="addm" style="margin-top:6px">إضافة</button></div>
+  ${ms.map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
+    <div style="margin-top:8px"><label class="sub" style="display:block">شعار ${esc(m.home||'الفريق الأول')}</label>
+      <div class="lgrow">${m.homeLogo?`<img src="${esc(m.homeLogo)}" alt="">`:''}<input type="file" accept="image/*" data-logo="${id}" data-side="home">${m.homeLogo?`<button class="btn red sm" data-rmlogo="${id}" data-side="home">حذف الشعار</button>`:''}</div>
+      <label class="sub" style="display:block">شعار ${esc(m.away||'الفريق الثاني')}</label>
+      <div class="lgrow">${m.awayLogo?`<img src="${esc(m.awayLogo)}" alt="">`:''}<input type="file" accept="image/*" data-logo="${id}" data-side="away">${m.awayLogo?`<button class="btn red sm" data-rmlogo="${id}" data-side="away">حذف الشعار</button>`:''}</div></div>
+    <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="2" style="width:64px" id="rh-${id}" value="${m.result?m.result.h:''}"><span>:</span><input type="text" inputmode="numeric" maxlength="2" style="width:64px" id="ra-${id}" value="${m.result?m.result.a:''}"><button class="btn sm" data-res="${id}">حفظ النتيجة</button><button class="btn ghost sm" data-lock="${id}">${m.locked?'فتح التوقع':'قفل التوقع'}</button><button class="btn ghost sm" data-prize="${id}">${m.prize?'إلغاء الجائزة':'إضافة جائزة'}</button><button class="btn ghost sm" data-double="${id}">${m.double?'إلغاء المضاعفة':'جائزة مضاعفة'}</button><button class="btn ghost sm" data-hide="${id}">${m.hidden?'إظهار':'إخفاء من القائمة'}</button></div>
+    <div style="margin-top:8px"><label class="sub" style="display:block">بداية التوقع</label><input type="datetime-local" id="op-${id}" value="${m.opens?dtl(m.opens):''}" style="margin:4px 0"><label class="sub" style="display:block">نهاية التوقع</label><input type="datetime-local" id="dl-${id}" value="${dl(m)?dtl(dl(m)):''}" style="margin:4px 0"><button class="btn sm" data-dl="${id}">حفظ مواعيد التوقع</button></div>
+    <div style="margin-top:8px"><label class="sub" style="display:block">ملاحظة المباراة</label><input type="text" id="nt-${id}" maxlength="200" value="${esc(m.note||'')}" style="margin:4px 0"><button class="btn sm" data-note="${id}">حفظ الملاحظة</button></div>${predList(id)}</div>`).join('')}
+  <button class="btn" id="recalc" style="width:100%;margin-bottom:12px">تحديث نقاط الترتيب</button>
+  <button class="btn red" id="resetpts" style="width:100%;margin-bottom:12px">تصفير النقاط وبدء أسبوع جديد</button>
+  <div class="card"><b>اللاعبون والأكواد</b>
+    <div class="row" style="margin:8px 0"><input type="text" id="np" maxlength="24" placeholder="اسم اللاعب" style="flex:1;margin:0"><button class="btn amber sm" id="newp">إنشاء كود</button></div>
+    ${ps.length?ps.map(([k,p])=>{ const c = codeOf(k); return `<div class="lb"><div class="nm">${esc(p.name||k)}</div>${c?`<button class="btn sm" data-copy="${c}" dir="ltr" style="letter-spacing:.15em">${c}</button>`:''}<button class="btn ghost sm" data-newcode="${k}">${c?'كود جديد':'إنشاء كود'}</button><button class="btn red sm" data-delp="${k}">حذف</button></div>`; }).join(''):'<p class="empty">لا أحد بعد</p>'}</div>`;
+}
+
+function adminLogin(){ showAdminLogin = true; render(true); }
+function adminLoginView(){
+  return `<div class="card"><label>كلمة سر المشرف</label>
+    <input type="password" id="apw" autocomplete="current-password">
+    <div class="err" id="aerr"></div>
+    <div class="row" style="margin-top:8px"><button class="btn amber" id="adm-go">دخول</button><button class="btn ghost" id="adm-cancel">رجوع</button></div></div>`;
+}
+
+function bind(){
+  document.querySelectorAll('[data-club]').forEach(c => c.onchange = () => { saveClubs([...document.querySelectorAll('[data-club]:checked')].map(x => x.dataset.club)); c.blur(); });
+  const cq = $('#clubq'); if (cq) { let timer; cq.oninput = () => { clubQuery = cq.value; clearTimeout(timer); timer = setTimeout(searchClubs, 300); }; if (clubQuery) searchClubs(); }
+  const imp = $('#imp'); if (imp) imp.onclick = () => importToday(false);
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(true); });
+  const out = $('#out'); if (out) out.onclick = () => { forget(); render(true); };
+  const ain = $('#ain'); if (ain) ain.onclick = adminLogin;
+  const ago = $('#adm-go');
+  if (ago) {
+    ago.onclick = async () => {
+      ago.disabled = true; $('#aerr').textContent = '';
+      try { await auth.signInWithEmailAndPassword(ADMIN_EMAIL, $('#apw').value); showAdminLogin = false; tab = 'admin'; render(true); }
+      catch(e){
+        const bad = ['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-login-credentials','auth/missing-password'];
+        $('#aerr').textContent = bad.includes(e.code) ? 'كلمة السر غير صحيحة، أو حساب المشرف غير موجود في Firebase Authentication'
+          : e.code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase: Authentication ثم Sign-in method'
+          : 'تعذر الدخول (' + (e.code || e.message) + ')';
+        ago.disabled = false;
+      }
+    };
+    const apw = $('#apw'); apw.focus(); apw.onkeydown = e => { if (e.key === 'Enter') ago.click(); };
+  }
+  const acn = $('#adm-cancel'); if (acn) acn.onclick = () => { showAdminLogin = false; render(true); };
+  const aout = $('#aout'); if (aout) aout.onclick = () => { tab='matches'; auth.signOut(); };
+  const go = $('#go'); if (go) go.onclick = async () => { go.disabled = true; const e = await claim($('#nm').value); go.disabled = false; if (e) $('#err').textContent = e; else render(true); };
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.save, q = s => document.querySelector(`[data-m="${id}"][data-s="${s}"]`).value;
+    const h = num(q('h')), a = num(q('a'));
+    if (h===null || a===null) return alert('اكتب نتيجة صحيحة للفريقين');
+    if (locked(data.matches[id])) return alert('أُغلق التوقع لهذي المباراة');
+    if (notOpen(data.matches[id])) return alert('التوقع لم يفتح بعد');
+    const p = keyOf(me);
+    try { await fs.collection('preds').doc(id+'_'+p).set({m:id, p, h, a, at:Date.now(), uid:user.uid, c:pcode}); data.preds[id+'_'+p] = {m:id, p, h, a, uid:user.uid}; render(true); }
+    catch(e){ alert('ما انحفظ التوقع. قد يكون الاسم مرتبطًا بجهاز آخر أو أُغلقت المباراة. (' + (e.code || e.message) + ')'); }
+  });
+  const addm = $('#addm'); if (addm) addm.onclick = async () => {
+    const home=$('#mh').value.trim(), away=$('#ma').value.trim(), t=$('#mt').value, dt=$('#mdt').value;
+    if (!home||!away||!t||!dt) return alert('عبّ كل الحقول');
+    const at = x => new Date(dt + 'T' + x).getTime();
+    const s0 = $('#ms').value, e0 = $('#md').value;
+    const doc = {home, away, time:at(t), locked:false, result:null, prize:$('#mp').checked || $('#mx').checked};
+    if ($('#mx').checked) doc.double = true;
+    const note = $('#mn').value.trim(); if (note) doc.note = note;
+    const hl = draft.hl || logoFor(home), al = draft.al || logoFor(away);
+    if (hl) doc.homeLogo = hl;
+    if (al) doc.awayLogo = al;
+    if (s0) doc.opens = at(s0);
+    if (e0) doc.deadline = at(e0);
+    if (doc.opens && doc.deadline && doc.opens >= doc.deadline) return alert('بداية التوقع لازم تكون قبل نهايته');
+    try { await fs.collection('matches').add(doc); }
+    catch(e){ return alert('ما انضافت المباراة (' + (e.code || e.message) + ')'); }
+    draft = {h:'',a:'',dt:dt,t:'',s:'',e:'',p:false,n:'',x:false,hl:'',al:''}; render(true);
+  };
+  [['mh','h'],['ma','a'],['mdt','dt'],['mt','t'],['ms','s'],['md','e'],['mn','n']].forEach(([i,k]) => { const el = $('#'+i); if (el) el.oninput = el.onchange = () => { draft[k] = el.value; }; });
+  const mxc = $('#mx'); if (mxc) mxc.onchange = () => { draft.x = mxc.checked; };
+  const mpc = $('#mp'); if (mpc) mpc.onchange = () => { draft.p = mpc.checked; };
+  // شعارات نموذج الإضافة
+  [['lh','hl','lhp'],['la','al','lap']].forEach(([i,key,pv]) => { const el = $('#'+i); if (el) el.onchange = async () => {
+    const f = el.files[0]; if (!f) return;
+    try { draft[key] = await readLogo(f); const im = $('#'+pv); im.src = draft[key]; im.style.display = 'block'; }
+    catch(e){ alert('تعذر قراءة الصورة، جرّب صورة ثانية'); }
+  }; });
+  // شعارات المباريات الموجودة
+  document.querySelectorAll('[data-logo]').forEach(el => el.onchange = async () => {
+    const f = el.files[0]; if (!f) return;
+    const id = el.dataset.logo, side = el.dataset.side;
+    try {
+      const u = await readLogo(f); el.blur();
+      await fs.collection('matches').doc(id).update(side === 'home' ? {homeLogo:u} : {awayLogo:u});
+      render(true);
+    } catch(e){ alert('ما انحفظ الشعار (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-rmlogo]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.rmlogo, side = b.dataset.side, del = firebase.firestore.FieldValue.delete();
+    try { await fs.collection('matches').doc(id).update(side === 'home' ? {homeLogo:del} : {awayLogo:del}); }
+    catch(e){ alert('ما انحذف الشعار (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.dl, o = $('#op-'+id).value, v = $('#dl-'+id).value, del = firebase.firestore.FieldValue.delete();
+    if (o && v && new Date(o) >= new Date(v)) return alert('بداية التوقع لازم تكون قبل نهايته');
+    const up = {opens: o ? new Date(o).getTime() : del, deadline: v ? new Date(v).getTime() : del};
+    if (v) up.locked = false;
+    await fs.collection('matches').doc(id).update(up);
+    b.textContent = 'تم الحفظ';
+  });
+  document.querySelectorAll('[data-note]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.note, v = $('#nt-'+id).value.trim();
+    try { await fs.collection('matches').doc(id).update({note: v ? v : firebase.firestore.FieldValue.delete()}); b.textContent = 'تم الحفظ'; }
+    catch(e){ alert('ما انحفظت الملاحظة (' + (e.code || e.message) + ')'); }
+  });
+  const rst = $('#resetpts'); if (rst) rst.onclick = async () => {
+    const top = board()[0];
+    if (!confirm('تصفير كل النقاط وبدء أسبوع جديد؟' + (top && top.pts ? '\nالأول الحين: ' + top.name + ' (' + top.pts + ' نقطة)' : '') + '\nالمباريات المنتهية تنأرشف وتختفي من شاشة اللاعبين.')) return;
+    rst.disabled = true;
+    try {
+      const ids = Object.keys(data.matches).filter(id => data.matches[id].result && !data.matches[id].old);
+      const bd = board(), mx = bd[0] ? bd[0].pts : 0;
+      const rec = mx > 0 ? {at:Date.now(), winners:bd.filter(r => r.pts === mx), top:bd.slice(0,3)} : null;
+      if (ids.length || rec) {
+        const b = fs.batch();
+        ids.forEach(id => b.update(fs.collection('matches').doc(id), {old:true}));
+        if (rec) b.set(fs.collection('rounds').doc(), rec);
+        await b.commit(); ids.forEach(id => data.matches[id].old = true);
+      }
+      await recompute(); render(true);
+    } catch(e){ alert('ما تم التصفير (' + (e.code || e.message) + ')'); rst.disabled = false; }
+  };
+  const rc = $('#recalc'); if (rc) rc.onclick = async () => { await recompute(); rc.textContent = 'تم التحديث'; };
+  document.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => {
+    const id=b.dataset.res, h=num($('#rh-'+id).value), a=num($('#ra-'+id).value);
+    if (h===null||a===null) return alert('اكتب النتيجة كاملة');
+    await fs.collection('matches').doc(id).update({result:{h,a}, locked:true});
+    data.matches[id].result = {h,a}; await recompute();
+  });
+  document.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => fs.collection('matches').doc(b.dataset.lock).update({locked: !data.matches[b.dataset.lock].locked}));
+  document.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => fs.collection('matches').doc(b.dataset.hide).update({hidden: !data.matches[b.dataset.hide].hidden}));
+  document.querySelectorAll('[data-double]').forEach(b => b.onclick = () => { const on = !data.matches[b.dataset.double].double; fs.collection('matches').doc(b.dataset.double).update(on ? {double:true, prize:true} : {double:false}); });
+  document.querySelectorAll('[data-prize]').forEach(b => b.onclick = () => fs.collection('matches').doc(b.dataset.prize).update({prize: !data.matches[b.dataset.prize].prize}));
+  document.querySelectorAll('[data-delm]').forEach(b => b.onclick = async () => {
+    if (!confirm('حذف المباراة وتوقعاتها؟')) return;
+    const id = b.dataset.delm, ref = fs.collection('matches').doc(id);
+    try {
+      const qs = await fs.collection('preds').where('m','==',id).get();
+      await Promise.all(qs.docs.map(d => d.ref.delete()));
+      // مباريات ESPN نعلّمها محذوفة عشان ما ترجع مع الجلب التلقائي
+      await (id.startsWith('espn_') ? ref.set({removed:true}) : ref.delete());
+    } catch(e){ alert('ما انحذفت المباراة (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-delpred]').forEach(b => b.onclick = async () => {
+    const d = b.dataset.delpred;
+    if (!confirm('حذف هذا التوقع؟')) return;
+    try { await fs.collection('preds').doc(d).delete(); delete data.preds[d]; await recompute(); render(true); }
+    catch(e){ alert('ما انحذف (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-resetm]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.resetm;
+    if (!confirm('حذف كل توقعات هذي المباراة؟')) return;
+    try {
+      const qs = await fs.collection('preds').where('m','==',id).get();
+      await Promise.all(qs.docs.map(d => d.ref.delete()));
+      qs.docs.forEach(d => delete data.preds[d.id]);
+      await recompute(); render(true);
+    } catch(e){ alert('ما انحذفت (' + (e.code || e.message) + ')'); }
+  });
+  const newp = $('#newp'); if (newp) newp.onclick = async () => {
+    const name = $('#np').value.trim().replace(/\s+/g,' '), k = keyOf(name);
+    if (!k) return alert('اكتب اسم اللاعب');
+    const ex = codeOf(k); if (ex) return alert('هذا اللاعب له كود: ' + ex);
+    const code = genCode(), b = fs.batch();
+    if (!data.players[k]) b.set(fs.collection('players').doc(k), {name, pts:0, at:Date.now()});
+    b.set(fs.collection('codes').doc(code), {p:k, name:(data.players[k]&&data.players[k].name)||name, uid:null, at:Date.now()});
+    try { await b.commit(); } catch(e){ alert('ما انحفظ (' + (e.code || e.message) + ')'); }
+  };
+  document.querySelectorAll('[data-newcode]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.newcode, old = codeOf(k);
+    if (old && !confirm('إنشاء كود جديد؟ الكود القديم يتوقف وجهاز اللاعب يطلع من حسابه.')) return;
+    const code = genCode(), bt = fs.batch(), pl = data.players[k] || {};
+    if (old) bt.delete(fs.collection('codes').doc(old));
+    bt.set(fs.collection('codes').doc(code), {p:k, name:pl.name||k, uid:null, at:Date.now()});
+    try { await bt.commit(); } catch(e){ alert('ما انحفظ (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const c = b.dataset.copy; try { await navigator.clipboard.writeText(c); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = c, 1200); } catch(e){ prompt('انسخ الكود', c); }
+  });
+  document.querySelectorAll('[data-delp]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.delp;
+    if (!confirm('حذف اللاعب وكوده وكل توقعاته؟')) return;
+    const qs = await fs.collection('preds').where('p','==',k).get(), c = codeOf(k);
+    await Promise.all(qs.docs.map(d => d.ref.delete()));
+    if (c) await fs.collection('codes').doc(c).delete();
+    await fs.collection('players').doc(k).delete();
+  });
+}
+
+document.querySelectorAll('#themes button').forEach(b => {
+  const mark = () => document.querySelectorAll('#themes button').forEach(x => x.classList.toggle('on', x.dataset.th === document.documentElement.dataset.theme));
+  b.onclick = () => { document.documentElement.dataset.theme = b.dataset.th; localStorage.setItem('theme', b.dataset.th); mark(); };
+  mark();
+});
+</script>
+</body>
+</html>
