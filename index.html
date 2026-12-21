@@ -457,7 +457,13 @@ function adminLoginView(){
     <div class="row" style="margin-top:8px"><button class="btn amber" id="adm-go">دخول</button><button class="btn ghost" id="adm-cancel">رجوع</button></div></div>`;
 }
 
+// مواعيد اختارها المشرف ولم تُحفظ بعد، حتى لا يمسحها إعادة الرسم
+const timeEdits = {};
 function bind(){
+  document.querySelectorAll('[id^="op-"],[id^="dl-"]').forEach(el => {
+    if (el.id in timeEdits) el.value = timeEdits[el.id];
+    el.oninput = el.onchange = () => { timeEdits[el.id] = el.value; };
+  });
   document.querySelectorAll('[data-club]').forEach(c => c.onchange = () => { saveClubs([...document.querySelectorAll('[data-club]:checked')].map(x => x.dataset.club)); c.blur(); });
   const cq = $('#clubq'); if (cq) { let timer; cq.oninput = () => { clubQuery = cq.value; clearTimeout(timer); timer = setTimeout(searchClubs, 300); }; if (clubQuery) searchClubs(); }
   const imp = $('#imp'); if (imp) imp.onclick = () => importToday(false);
@@ -539,8 +545,11 @@ function bind(){
     if (o && v && new Date(o) >= new Date(v)) return alert('بداية التوقع لازم تكون قبل نهايته');
     const up = {opens: o ? new Date(o).getTime() : del, deadline: v ? new Date(v).getTime() : del};
     if (v) up.locked = false;
-    await fs.collection('matches').doc(id).update(up);
-    b.textContent = 'تم الحفظ';
+    try {
+      await fs.collection('matches').doc(id).update(up);
+      delete timeEdits['op-'+id]; delete timeEdits['dl-'+id];
+      b.textContent = 'تم الحفظ';
+    } catch(e){ alert('ما انحفظت المواعيد (' + (e.code || e.message) + ')'); }
   });
   document.querySelectorAll('[data-note]').forEach(b => b.onclick = async () => {
     const id = b.dataset.note, v = $('#nt-'+id).value.trim();
