@@ -516,6 +516,7 @@ function bind(){
     if (hl) doc.homeLogo = hl;
     if (al) doc.awayLogo = al;
     if (s0) doc.opens = at(s0);
+    else if (at('12:30') < doc.time) doc.opens = at('12:30');
     if (e0) doc.deadline = at(e0);
     if (doc.opens && doc.deadline && doc.opens >= doc.deadline) return alert('بداية التوقع لازم تكون قبل نهايته');
     try { await fs.collection('matches').add(doc); }
