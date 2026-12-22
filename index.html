@@ -342,6 +342,8 @@ async function importToday(auto){
       return await r.json();
     } catch(e){ why = e.message; return null; }
   };
+  // بداية التوقع: ١٢:٣٠ الظهر يوم المباراة (إلا إذا المباراة قبلها)
+  const opensAt = time => { const d = new Date(time); d.setHours(12,30,0,0); return d.getTime() < time ? d.getTime() : null; };
   const handle = async ev => {
     try {
       const c = (ev.competitions || [])[0]; if (!c) return;
@@ -356,13 +358,17 @@ async function importToday(auto){
       const home = arName(h.team.displayName), away = arName(a.team.displayName);
       const old = data.matches[id];
       if (old) {
-        if (old.home !== home || old.away !== away) await fs.collection('matches').doc(id).update({home, away});
+        const up = {};
+        if (old.home !== home || old.away !== away) Object.assign(up, {home, away});
+        if (!auto && !old.opens && opensAt(old.time)) up.opens = opensAt(old.time);
+        if (Object.keys(up).length) await fs.collection('matches').doc(id).update(up);
         return;
       }
       if (auto && (removedIds.has(id) || seen.has(id))) return;
       // لا نكرر مباراة أضفتها يدويًا
       if (Object.values(data.matches).some(m => m.home === home && m.away === away && dtl(m.time).slice(0,10) === dtl(time).slice(0,10))) return;
       const doc = {home, away, time, locked:false, result:null, prize:false};
+      if (opensAt(time)) doc.opens = opensAt(time);
       const logoOf = t => t.logo || (t.logos && t.logos[0] && t.logos[0].href);
       if (logoOf(h.team)) doc.homeLogo = logoOf(h.team);
       if (logoOf(a.team)) doc.awayLogo = logoOf(a.team);
