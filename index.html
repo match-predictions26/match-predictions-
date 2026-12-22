@@ -214,7 +214,7 @@ function board(){
 async function recompute(){
   const t = {}, se = {};
   Object.keys(data.players).forEach(k => { t[k] = 0; se[k] = 0; });
-  Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) { t[p.p] += score(m,p); se[p.p] += score(m,p,true); } });
+  Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) { t[p.p] += score(m,p); if (!m.oldSeason) se[p.p] += score(m,p,true); } });
   const b = fs.batch();
   Object.keys(t).forEach(k => { const x = data.players[k]; if ((x.pts||0) !== t[k] || (x.season||0) !== se[k]) b.update(fs.collection('players').doc(k), {pts:t[k], season:se[k]}); });
   await b.commit();
@@ -307,7 +307,7 @@ function dayLabel(d){
 function roundsView(){
   const rs = Object.values(data.rounds).filter(r => r && r.winners && r.winners.length).sort((a,b) => b.at - a.at);
   if (!rs.length) return '';
-  return `<div class="card" style="margin-top:14px"><b>سجل الفائزين</b>${rs.map(r => `<div class="lb"><div class="nm">🏆 ${r.winners.map(w => esc(w.name)).join(' و ')}<div class="meta" style="text-align:right;margin:2px 0 0">${esc(new Date(r.at).toLocaleDateString('ar-SA',{day:'numeric',month:'long'}))}</div></div><div class="pts">${r.winners[0].pts}</div></div>`).join('')}</div>`;
+  return `<div class="card" style="margin-top:14px"><b>سجل الفائزين</b>${rs.map(r => `<div class="lb"><div class="nm">🏆 ${r.season?'بطل الموسم: ':''}${r.winners.map(w => esc(w.name)).join(' و ')}<div class="meta" style="text-align:right;margin:2px 0 0">${esc(new Date(r.at).toLocaleDateString('ar-SA',{day:'numeric',month:'long'}))}</div></div><div class="pts">${r.winners[0].pts}</div></div>`).join('')}</div>`;
 }
 
 // المتبقي على قفل التوقع
@@ -527,6 +527,7 @@ function adminView(){
     <div style="margin-top:8px"><label class="sub" style="display:block">بداية التوقع</label><input type="datetime-local" id="op-${id}" value="${m.opens?dtl(m.opens):''}" style="margin:4px 0"><label class="sub" style="display:block">نهاية التوقع</label><input type="datetime-local" id="dl-${id}" value="${dl(m)?dtl(dl(m)):''}" style="margin:4px 0"><button class="btn sm" data-dl="${id}">حفظ مواعيد التوقع</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">ملاحظة المباراة</label><input type="text" id="nt-${id}" maxlength="200" value="${esc(m.note||'')}" style="margin:4px 0"><button class="btn sm" data-note="${id}">حفظ الملاحظة</button></div>${predList(id)}</div>`).join('')}
   <button class="btn" id="recalc" style="width:100%;margin-bottom:12px">تحديث نقاط الترتيب</button>
+  <button class="btn red" id="resetseason" style="width:100%;margin-bottom:12px">تصفير الموسم وبدء موسم جديد</button>
   <button class="btn red" id="resetpts" style="width:100%;margin-bottom:12px">تصفير النقاط وبدء أسبوع جديد</button>
   <div class="card"><b>اللاعبون والأكواد</b>
     <div class="row" style="margin:8px 0"><input type="text" id="np" maxlength="24" placeholder="اسم اللاعب" style="flex:1;margin:0"><button class="btn amber sm" id="newp">إنشاء كود</button></div>
@@ -660,6 +661,21 @@ function bind(){
       }
       await recompute(); render(true);
     } catch(e){ alert('ما تم التصفير (' + (e.code || e.message) + ')'); rst.disabled = false; }
+  };
+  const rss = $('#resetseason'); if (rss) rss.onclick = async () => {
+    if (!confirm('تصفير ترتيب الموسم والأسبوع؟ ما تقدر ترجعها.')) return;
+    rss.disabled = true;
+    try {
+      await recompute();
+      const all = Object.entries(data.players).map(([k,x]) => ({name:x.name||k, pts:x.season||0})).sort((a,b) => b.pts-a.pts);
+      const mx = all[0] ? all[0].pts : 0;
+      const ids = Object.keys(data.matches).filter(id => data.matches[id].result && !data.matches[id].oldSeason);
+      const b = fs.batch();
+      ids.forEach(id => b.update(fs.collection('matches').doc(id), {old:true, oldSeason:true}));
+      if (mx > 0) b.set(fs.collection('rounds').doc(), {at:Date.now(), season:true, winners:all.filter(r => r.pts === mx), top:all.slice(0,3)});
+      await b.commit(); ids.forEach(id => Object.assign(data.matches[id], {old:true, oldSeason:true}));
+      await recompute(); render(true);
+    } catch(e){ alert('ما تم تصفير الموسم (' + (e.code || e.message) + ')'); rss.disabled = false; }
   };
   const rc = $('#recalc'); if (rc) rc.onclick = async () => { await recompute(); rc.textContent = 'تم التحديث'; };
   document.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => {
