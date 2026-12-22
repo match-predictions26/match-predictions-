@@ -416,7 +416,15 @@ async function searchClubs(){
   box.innerHTML = [...names].slice(0,12).map(n => `<button class="btn sm" data-add="${esc(n)}">+ ${esc(n)}</button>`).join('') || `<div class="meta">${all.length ? 'ما لقيت نادي بهذا الاسم، جرّب تكتبه بالإنجليزي' : 'تعذر تحميل قائمة الأندية'}</div>`;
   box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { saveClubs([...myClubs(), b.dataset.add]); clubQuery = ''; render(true); });
 }
-function autoImport(){ if (isAdmin && matchesReady && !autoDone) { autoDone = true; importToday(true); } }
+// المباريات المجلوبة اللي ما لها بداية توقع تاخذ ١٢:٣٠ يوم المباراة
+function fillOpens(){
+  Object.entries(data.matches).forEach(([id,m]) => {
+    if (!id.startsWith('espn_') || m.opens || m.result || m.time <= Date.now()) return;
+    const at = new Date(m.time).setHours(12,30,0,0);
+    if (at < m.time) fs.collection('matches').doc(id).update({opens: at}).catch(e => console.warn(e));
+  });
+}
+function autoImport(){ if (isAdmin && matchesReady && !autoDone) { autoDone = true; fillOpens(); importToday(true); } }
 const importCard = () => `<div class="card"><b>مباريات الأسبوع تلقائيًا</b>
   <input type="text" id="clubq" placeholder="ابحث عن أي نادي" value="${esc(clubQuery)}"><div class="row" id="clubres"></div>
   <div class="row" style="margin:10px 0">${[...Object.keys(CLUBS), ...myClubs().filter(k => !CLUBS[k])].map(k => `<label class="btn sm"><input type="checkbox" data-club="${esc(k)}" ${myClubs().includes(k)?'checked':''}> ${esc(k)}</label>`).join('')}</div>
