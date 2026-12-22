@@ -20,6 +20,12 @@ h1{font-size:1.8rem;font-weight:700;letter-spacing:-.01em}
 .themes button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .themes button.on{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:560px;margin:0 auto;padding:8px 16px 50px}
+.cd{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+.card.hot{border:2px solid var(--accent);box-shadow:0 0 18px -4px var(--accent)}
+.podium{display:flex;align-items:flex-end;gap:8px;margin-bottom:12px;text-align:center}
+.pod{flex:1;min-width:0;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:10px 6px}
+.pod b{display:block;font-size:1.8rem}
+.pod.r1{min-height:140px;border-color:#e6b84c}.pod.r2{min-height:116px;border-color:#c0c6d0}.pod.r3{min-height:100px;border-color:#c8864a}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
 input,button{font:inherit;color:inherit}
 input[type=text],input[type=password],input[type=date],input[type=time],input[type=datetime-local]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin:6px 0}
@@ -142,15 +148,15 @@ function listenPreds(){
   if (who === predsFor) return;
   predsFor = who;
   if (unsubPreds) unsubPreds();
-  data.preds = {};
+  data.preds = {}; predsReady = false;
   const q = isAdmin ? fs.collection('preds') : fs.collection('preds').where('uid','==',user.uid);
-  unsubPreds = q.onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.preds = o; render(); }, () => {});
+  unsubPreds = q.onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.preds = o; if (isAdmin) { predsReady = true; fetchResults(); } render(); }, () => {});
 }
 let sharedOn = false;
 function listenShared(){ if (sharedOn) return; sharedOn = true;
 fs.collection('rounds').onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.rounds = o; render(); }, () => {});
 ['matches','players'].forEach(c => fs.collection(c).onSnapshot(
-  s => { const o = {}; s.forEach(d => o[d.id] = d.data()); if (c==='matches') { removedIds = new Set(); Object.keys(o).forEach(id => { if (o[id].removed) { removedIds.add(id); delete o[id]; } }); } data[c] = o; if (c==='players') checkMine(); if (c==='matches') { matchesReady = true; autoImport(); } render(); },
+  s => { const o = {}; s.forEach(d => o[d.id] = d.data()); if (c==='matches') { removedIds = new Set(); Object.keys(o).forEach(id => { if (o[id].removed) { removedIds.add(id); delete o[id]; } }); } data[c] = o; if (c==='players') { playersReady = true; checkMine(); fetchResults(); } if (c==='matches') { matchesReady = true; autoImport(); fetchResults(); } render(); },
   () => { $('#app').innerHTML = '<p class="empty">تعذر الاتصال بقاعدة البيانات. تأكد من الإعدادات والقواعد.</p>'; })); }
 
 // لو الاسم المحفوظ صار مرتبطًا بجهاز آخر أو فكّه المشرف، نرجع لشاشة الدخول
@@ -271,13 +277,14 @@ function matchesView(){
   const cards = list.map(([id,m]) => {
     const p = data.preds[id+'_'+k], early = notOpen(m), lock = locked(m) || early;
     const when = m.time ? fmt(m.time) : '';
-    const dlLine = (!m.result && !lock && dl(m)) ? `<div class="meta" style="margin-top:4px">آخر وقت للتوقع: ${fmt(dl(m))}</div>` : '';
+    const dlLine = (!m.result && !lock && dl(m)) ? `<div class="meta" style="margin-top:4px">آخر وقت للتوقع: ${fmt(dl(m))}</div><div class="meta"><span class="cd" data-cd="${dl(m)}">${left(dl(m))}</span></div>` : '';
     const mid = m.result ? `<span class="final">${m.result.h} - ${m.result.a}</span>`
       : `<div class="score"><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="h" value="${p?p.h:''}" ${lock?'disabled':''}><span>:</span><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="a" value="${p?p.a:''}" ${lock?'disabled':''}></div>`;
     const doneTag = p ? `<span class="done">✓ تم التوقع · ${p.h}-${p.a}</span>` : '';
     const note = m.result ? (p ? `توقعك ${p.h}-${p.a} · <span class="pts">+${score(m,p)}</span>` : 'ما توقعت هذي المباراة')
       : lock ? 'أُغلق التوقع' + (p ? ' · ' + doneTag : '') : `${doneTag}<button class="btn amber sm" data-save="${id}">${p?'تعديل التوقع':'حفظ التوقع'}</button>`;
-    const h = `<div class="card"><div class="teams"><div class="team">${logo(m.homeLogo)}<span>${esc(m.home||'')}</span></div>${mid}<div class="team">${logo(m.awayLogo)}<span>${esc(m.away||'')}</span></div></div><div class="meta">${when}${m.double?'<span class="prize">جائزة مضاعفة ×2</span>':m.prize?'<span class="prize">عليها جائزة</span>':''}</div>${m.note?`<div class="meta" style="margin-top:4px">${esc(m.note)}</div>`:''}${dlLine}<div class="meta">${early && !m.result ? 'يفتح التوقع: ' + fmt(m.opens) : note}</div></div>`;
+    const hot = m.double || m.prize || /نهائي/.test((m.note||'').replace('نصف نهائي','').replace('ربع نهائي',''));
+    const h = `<div class="card${hot?' hot':''}"><div class="teams"><div class="team">${logo(m.homeLogo)}<span>${esc(m.home||'')}</span></div>${mid}<div class="team">${logo(m.awayLogo)}<span>${esc(m.away||'')}</span></div></div><div class="meta">${when}${m.double?'<span class="prize">جائزة مضاعفة ×2</span>':m.prize?'<span class="prize">عليها جائزة</span>':''}</div>${m.note?`<div class="meta" style="margin-top:4px">${esc(m.note)}</div>`:''}${dlLine}<div class="meta">${early && !m.result ? 'يفتح التوقع: ' + fmt(m.opens) : note}</div></div>`;
     return {d: m.time ? dtl(m.time).slice(0,10) : '', h};
   });
   let last = null;
@@ -302,11 +309,32 @@ function roundsView(){
   return `<div class="card" style="margin-top:14px"><b>سجل الفائزين</b>${rs.map(r => `<div class="lb"><div class="nm">🏆 ${r.winners.map(w => esc(w.name)).join(' و ')}<div class="meta" style="text-align:right;margin:2px 0 0">${esc(new Date(r.at).toLocaleDateString('ar-SA',{day:'numeric',month:'long'}))}</div></div><div class="pts">${r.winners[0].pts}</div></div>`).join('')}</div>`;
 }
 
+// المتبقي على قفل التوقع
+function left(t){
+  const n = Math.max(0, Math.floor((t - Date.now())/1000)), d = Math.floor(n/86400), two = x => String(x).padStart(2,'0');
+  return '⏳ يقفل بعد ' + (d ? d + ' يوم و ' : '') + two(Math.floor(n%86400/3600)) + ':' + two(Math.floor(n%3600/60)) + ':' + two(n%60);
+}
+setInterval(() => {
+  let ended = false;
+  document.querySelectorAll('[data-cd]').forEach(el => { const t = Number(el.dataset.cd); if (t <= Date.now()) { ended = true; el.removeAttribute('data-cd'); } el.textContent = left(t); });
+  if (ended) render();
+}, 1000);
+
+function logRows(k){
+  const rows = Object.values(data.preds).filter(p => p.p === k && data.matches[p.m]).map(p => ({p, m:data.matches[p.m]})).sort((a,b) => b.m.time - a.m.time);
+  return rows.map(({p,m}) => `<div class="lb"><div class="nm">${esc(m.home||'')} × ${esc(m.away||'')}<div class="meta" style="text-align:right;margin:2px 0 0">توقع ${p.h}-${p.a}${m.result ? ' · النتيجة ' + m.result.h + '-' + m.result.a : ''}</div></div><div class="pts">${m.result ? '+' + score(m,p) : '…'}</div></div>`).join('') || '<div class="meta">ما فيه توقعات بعد</div>';
+}
+function logView(){
+  if (!isAdmin) return `<div class="card" style="margin-top:14px"><b>سجل توقعاتي</b>${logRows(keyOf(me))}</div>`;
+  return `<div class="card" style="margin-top:14px"><b>سجل التوقعات</b>${Object.entries(data.players).map(([k,pl]) => `<details style="margin-top:8px"><summary>${esc(pl.name||k)}</summary>${logRows(k)}</details>`).join('')}</div>`;
+}
+
 function boardView(){
   const b = board();
   if (!b.length) return '<p class="empty">ما فيه لاعبين بعد.</p>';
-  return `<div class="card">${b.map((r,i)=>`<div class="lb ${keyOf(r.name)===keyOf(me)?'me':''}"><div class="rank">${i+1}</div><div class="nm">${esc(r.name)}</div><div class="pts">${r.pts}</div></div>`).join('')}</div>
-  <p class="sub" style="font-size:.8rem;text-align:center;color:var(--mute)">3 نقاط للنتيجة الصحيحة، ونقطة لتوقع الفائز أو التعادل. والمباريات بجائزة مضاعفة نقاطها ×2.</p>${roundsView()}`;
+  const pod = i => b[i] ? `<div class="pod r${i+1}"><b>${['🥇','🥈','🥉'][i]}</b>${esc(b[i].name)}<div class="pts">${b[i].pts}</div></div>` : '';
+  return `<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div><div class="card">${b.map((r,i)=>`<div class="lb ${keyOf(r.name)===keyOf(me)?'me':''}"><div class="rank">${i+1}</div><div class="nm">${esc(r.name)}</div><div class="pts">${r.pts}</div></div>`).join('')}</div>
+  <p class="sub" style="font-size:.8rem;text-align:center;color:var(--mute)">3 نقاط للنتيجة الصحيحة، ونقطة لتوقع الفائز أو التعادل. والمباريات بجائزة مضاعفة نقاطها ×2.</p>${logView()}${roundsView()}`;
 }
 
 /* ===== جلب مباريات اليوم تلقائيًا (ESPN) ===== */
@@ -424,6 +452,44 @@ function fillOpens(){
     if (at < m.time) fs.collection('matches').doc(id).update({opens: at}).catch(e => console.warn(e));
   });
 }
+// نتيجة المباراة المنتهية من ESPN (ركلات الترجيح ما تنحسب)
+let predsReady = false, playersReady = false, fetchingRes = false;
+async function findEvent(id, time){
+  const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  const get = async path => { try { const r = await fetch(API + path); return r.ok ? await r.json() : null; } catch(e){ return null; } };
+  const sum = await get('all/summary?event=' + id);
+  if (sum && sum.header && sum.header.competitions) return sum.header.competitions[0];
+  for (const off of [0,-1]) {
+    const day = dtl(time + off*86400000).slice(0,10).replace(/-/g,'');
+    for (const lg of LEAGUES) {
+      const j = await get(lg + '/scoreboard?dates=' + day);
+      const ev = j && (j.events || []).find(e => e.id === id);
+      if (ev) return ev.competitions[0];
+    }
+  }
+  return null;
+}
+async function fetchResults(){
+  if (fetchingRes || !isAdmin || !matchesReady || !predsReady || !playersReady) return;
+  fetchingRes = true;
+  let changed = false;
+  try {
+    for (const [id,m] of Object.entries(data.matches)) {
+      if (!id.startsWith('espn_') || m.result || Date.now() < m.time + 105*60000) continue;
+      const c = await findEvent(id.slice(5), m.time);
+      if (!c || !c.status || !c.status.type.completed) continue;
+      const goals = side => { const x = c.competitors.find(t => t.homeAway === side); return x && x.score != null && x.score !== '' ? Number(x.score) : NaN; };
+      const h = goals('home'), a = goals('away');
+      if (!Number.isInteger(h) || !Number.isInteger(a) || !data.matches[id] || data.matches[id].result) continue;
+      await fs.collection('matches').doc(id).update({result:{h,a}, locked:true});
+      data.matches[id].result = {h,a}; changed = true;
+    }
+    if (changed) { await recompute(); render(); }
+  } catch(e){ console.warn(e); }
+  fetchingRes = false;
+}
+setInterval(fetchResults, 5*60000);
+
 function autoImport(){ if (isAdmin && matchesReady && !autoDone) { autoDone = true; fillOpens(); importToday(true); } }
 const importCard = () => `<div class="card"><b>مباريات الأسبوع تلقائيًا</b>
   <input type="text" id="clubq" placeholder="ابحث عن أي نادي" value="${esc(clubQuery)}"><div class="row" id="clubres"></div>
