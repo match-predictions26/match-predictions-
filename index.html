@@ -430,6 +430,7 @@ const importCard = () => `<div class="card"><b>مباريات الأسبوع ت�
   <div class="row" style="margin:10px 0">${[...Object.keys(CLUBS), ...myClubs().filter(k => !CLUBS[k])].map(k => `<label class="btn sm"><input type="checkbox" data-club="${esc(k)}" ${myClubs().includes(k)?'checked':''}> ${esc(k)}</label>`).join('')}</div>
   <button class="btn amber" id="imp" ${importing?'disabled':''}>جلب مباريات الأسبوع</button><div class="meta">${importMsg}</div>${importList.map(t => `<div class="meta">${esc(t)}</div>`).join('')}</div>`;
 
+let showHidden = false;
 function adminView(){
   const ms = Object.entries(data.matches).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
   const ps = Object.entries(data.players);
@@ -442,13 +443,14 @@ function adminView(){
     <div class="lgrow">${prev('lap', draft.al)}<input type="file" accept="image/*" id="la"></div>
     <label class="sub" style="display:block;margin-top:6px">تاريخ المباراة</label><input type="date" id="mdt" value="${draft.dt || today()}">
     <label class="sub" style="display:block;margin-top:6px">وقت المباراة</label><input type="time" id="mt" value="${draft.t || defTime()}">
-    <label class="sub" style="display:block;margin-top:6px">بداية التوقع (اختياري، وإلا يفتح فورًا)</label><input type="time" id="ms" value="${draft.s}">
+    <label class="sub" style="display:block;margin-top:6px">بداية التوقع (اختياري، وإلا ١٢:٣٠ الظهر)</label><input type="time" id="ms" value="${draft.s}">
     <label class="sub" style="display:block;margin-top:6px">نهاية التوقع (اختياري، وإلا عند وقت المباراة)</label><input type="time" id="md" value="${draft.e}">
     <label class="sub" style="display:block;margin-top:6px">ملاحظة (اختياري)</label><input type="text" id="mn" maxlength="200" placeholder="مثال: الجائزة بطاقة شحن" value="${esc(draft.n)}">
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mp" ${draft.p?'checked':''}> عليها جائزة</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mx" ${draft.x?'checked':''}> جائزة مضاعفة ×2</label>
     <button class="btn amber" id="addm" style="margin-top:6px">إضافة</button></div>
-  ${ms.map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
+  ${ms.some(([,m]) => m.hidden) ? `<button class="btn ghost sm" id="shh">${showHidden ? 'إخفاء المخفية' : 'عرض المخفية (' + ms.filter(([,m]) => m.hidden).length + ')'}</button>` : ''}
+  ${ms.filter(([,m]) => showHidden || !m.hidden).map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">شعار ${esc(m.home||'الفريق الأول')}</label>
       <div class="lgrow">${m.homeLogo?`<img src="${esc(m.homeLogo)}" alt="">`:''}<input type="file" accept="image/*" data-logo="${id}" data-side="home">${m.homeLogo?`<button class="btn red sm" data-rmlogo="${id}" data-side="home">حذف الشعار</button>`:''}</div>
       <label class="sub" style="display:block">شعار ${esc(m.away||'الفريق الثاني')}</label>
@@ -474,6 +476,7 @@ function adminLoginView(){
 // مواعيد اختارها المشرف ولم تُحفظ بعد، حتى لا يمسحها إعادة الرسم
 const timeEdits = {};
 function bind(){
+  const shh = $('#shh'); if (shh) shh.onclick = () => { showHidden = !showHidden; render(true); };
   document.querySelectorAll('[id^="op-"],[id^="dl-"]').forEach(el => {
     if (el.id in timeEdits) el.value = timeEdits[el.id];
     el.oninput = el.onchange = () => { timeEdits[el.id] = el.value; };
