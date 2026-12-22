@@ -200,22 +200,23 @@ async function claim(raw){
   return '';
 }
 
-function score(m, p){
-  if (!m.result || !p || m.old) return 0;
+function score(m, p, season){
+  if (!m.result || !p || (m.old && !season)) return 0;
   const {h,a} = m.result;
   const k = m.double ? 2 : 1;
   if (p.h===h && p.a===a) return 3*k;
   return Math.sign(p.h-p.a) === Math.sign(h-a) ? k : 0;
 }
+let boardMode = 'week';
 function board(){
-  return Object.entries(data.players).map(([k,p]) => ({name:p.name||k, pts:p.pts||0})).sort((a,b)=>b.pts-a.pts);
+  return Object.entries(data.players).map(([k,p]) => ({name:p.name||k, pts:(boardMode==='season' ? p.season : p.pts)||0})).sort((a,b)=>b.pts-a.pts);
 }
 async function recompute(){
-  const t = {};
-  Object.keys(data.players).forEach(k => t[k] = 0);
-  Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) t[p.p] += score(m,p); });
+  const t = {}, se = {};
+  Object.keys(data.players).forEach(k => { t[k] = 0; se[k] = 0; });
+  Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) { t[p.p] += score(m,p); se[p.p] += score(m,p,true); } });
   const b = fs.batch();
-  Object.entries(t).forEach(([k,v]) => { if ((data.players[k].pts||0) !== v) b.update(fs.collection('players').doc(k), {pts:v}); });
+  Object.keys(t).forEach(k => { const x = data.players[k]; if ((x.pts||0) !== t[k] || (x.season||0) !== se[k]) b.update(fs.collection('players').doc(k), {pts:t[k], season:se[k]}); });
   await b.commit();
 }
 function predList(id){
@@ -322,7 +323,7 @@ setInterval(() => {
 
 function logRows(k){
   const rows = Object.values(data.preds).filter(p => p.p === k && data.matches[p.m]).map(p => ({p, m:data.matches[p.m]})).sort((a,b) => b.m.time - a.m.time);
-  return rows.map(({p,m}) => `<div class="lb"><div class="nm">${esc(m.home||'')} × ${esc(m.away||'')}<div class="meta" style="text-align:right;margin:2px 0 0">توقع ${p.h}-${p.a}${m.result ? ' · النتيجة ' + m.result.h + '-' + m.result.a : ''}</div></div><div class="pts">${m.result ? '+' + score(m,p) : '…'}</div></div>`).join('') || '<div class="meta">ما فيه توقعات بعد</div>';
+  return rows.map(({p,m}) => `<div class="lb"><div class="nm">${esc(m.home||'')} × ${esc(m.away||'')}<div class="meta" style="text-align:right;margin:2px 0 0">توقع ${p.h}-${p.a}${m.result ? ' · النتيجة ' + m.result.h + '-' + m.result.a : ''}</div></div><div class="pts">${m.result ? '+' + score(m,p,true) : '…'}</div></div>`).join('') || '<div class="meta">ما فيه توقعات بعد</div>';
 }
 function logView(){
   if (!isAdmin) return `<div class="card" style="margin-top:14px"><b>سجل توقعاتي</b>${logRows(keyOf(me))}</div>`;
@@ -333,7 +334,7 @@ function boardView(){
   const b = board();
   if (!b.length) return '<p class="empty">ما فيه لاعبين بعد.</p>';
   const pod = i => b[i] ? `<div class="pod r${i+1}"><b>${['🥇','🥈','🥉'][i]}</b>${esc(b[i].name)}<div class="pts">${b[i].pts}</div></div>` : '';
-  return `<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div><div class="card">${b.map((r,i)=>`<div class="lb ${keyOf(r.name)===keyOf(me)?'me':''}"><div class="rank">${i+1}</div><div class="nm">${esc(r.name)}</div><div class="pts">${r.pts}</div></div>`).join('')}</div>
+  return `<div class="row" style="justify-content:center;margin-bottom:12px"><button class="btn sm${boardMode==='week'?' amber':' ghost'}" data-board="week">ترتيب الأسبوع</button><button class="btn sm${boardMode==='season'?' amber':' ghost'}" data-board="season">ترتيب الموسم</button></div><div class="podium">${pod(1)}${pod(0)}${pod(2)}</div><div class="card">${b.map((r,i)=>`<div class="lb ${keyOf(r.name)===keyOf(me)?'me':''}"><div class="rank">${i+1}</div><div class="nm">${esc(r.name)}</div><div class="pts">${r.pts}</div></div>`).join('')}</div>
   <p class="sub" style="font-size:.8rem;text-align:center;color:var(--mute)">3 نقاط للنتيجة الصحيحة، ونقطة لتوقع الفائز أو التعادل. والمباريات بجائزة مضاعفة نقاطها ×2.</p>${logView()}${roundsView()}`;
 }
 
@@ -453,7 +454,7 @@ function fillOpens(){
   });
 }
 // نتيجة المباراة المنتهية من ESPN (ركلات الترجيح ما تنحسب)
-let predsReady = false, playersReady = false, fetchingRes = false;
+let predsReady = false, playersReady = false, fetchingRes = false, seasonDone = false;
 async function findEvent(id, time){
   const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
   const get = async path => { try { const r = await fetch(API + path); return r.ok ? await r.json() : null; } catch(e){ return null; } };
@@ -472,7 +473,8 @@ async function findEvent(id, time){
 async function fetchResults(){
   if (fetchingRes || !isAdmin || !matchesReady || !predsReady || !playersReady) return;
   fetchingRes = true;
-  let changed = false;
+  let changed = !seasonDone;
+  seasonDone = true;
   try {
     for (const [id,m] of Object.entries(data.matches)) {
       if (!id.startsWith('espn_') || m.result || Date.now() < m.time + 105*60000) continue;
@@ -542,6 +544,7 @@ function adminLoginView(){
 // مواعيد اختارها المشرف ولم تُحفظ بعد، حتى لا يمسحها إعادة الرسم
 const timeEdits = {};
 function bind(){
+  document.querySelectorAll('[data-board]').forEach(b => b.onclick = () => { boardMode = b.dataset.board; render(true); });
   const shh = $('#shh'); if (shh) shh.onclick = () => { showHidden = !showHidden; render(true); };
   document.querySelectorAll('[id^="op-"],[id^="dl-"]').forEach(el => {
     if (el.id in timeEdits) el.value = timeEdits[el.id];
@@ -641,8 +644,9 @@ function bind(){
     catch(e){ alert('ما انحفظت الملاحظة (' + (e.code || e.message) + ')'); }
   });
   const rst = $('#resetpts'); if (rst) rst.onclick = async () => {
+    boardMode = 'week';
     const top = board()[0];
-    if (!confirm('تصفير كل النقاط وبدء أسبوع جديد؟' + (top && top.pts ? '\nالأول الحين: ' + top.name + ' (' + top.pts + ' نقطة)' : '') + '\nالمباريات المنتهية تنأرشف وتختفي من شاشة اللاعبين.')) return;
+    if (!confirm('تصفير كل النقاط وبدء أسبوع جديد؟' + (top && top.pts ? '\nالأول الحين: ' + top.name + ' (' + top.pts + ' نقطة)' : '') + '\nالمباريات المنتهية تنأرشف وتختفي من شاشة اللاعبين. ترتيب الموسم ما يتصفر.')) return;
     rst.disabled = true;
     try {
       const ids = Object.keys(data.matches).filter(id => data.matches[id].result && !data.matches[id].old);
