@@ -279,7 +279,7 @@ function loginView(){
 // مضاعفة اللاعب: مرة كل شهر ميلادي (ما تنحسب على مباراة مضاعفة من الأساس)
 const thisMonth = () => dtl(Date.now()).slice(0,7);
 const daysLeft = () => { const d = new Date(); return Math.ceil((new Date(d.getFullYear(), d.getMonth()+1, 1) - d) / 86400000); };
-const x2Uses = k => Object.values(data.preds).filter(p => p.p === k && p.x2 && p.x2m === thisMonth() && data.matches[p.m] && !data.matches[p.m].double);
+const x2Uses = k => Object.values(data.preds).filter(p => p.p === k && p.x2 && p.x2m === thisMonth() && (p.x2at||0) > ((data.players[k]||{}).x2Reset||0) && data.matches[p.m] && !data.matches[p.m].double);
 function x2Card(k){
   const u = x2Uses(k)[0], m = u && data.matches[u.m];
   return `<div class="card" style="text-align:center"><b>⚡ مضاعفة الشهر ×2</b><div class="meta">${m ? 'استخدمتها على ' + esc(m.home) + ' × ' + esc(m.away) + ' · تتجدد بعد ' + daysLeft() + ' يوم' : 'متاحة لك مرة وحدة · باقي ' + daysLeft() + ' يوم وتتجدد'}</div></div>`;
@@ -287,13 +287,13 @@ function x2Card(k){
 function x2Admin(){
   return `<div class="card"><b>⚡ مضاعفة الشهر</b><div class="meta">تتجدد بعد ${daysLeft()} يوم</div>${Object.entries(data.players).map(([k,pl]) => {
     const u = x2Uses(k);
-    return `<div class="lb"><div class="nm">${esc(pl.name||k)}</div><div class="meta" style="margin:0">${u.length ? 'استخدمها: ' + u.map(p => esc(data.matches[p.m].home) + ' × ' + esc(data.matches[p.m].away)).join('، ') : 'باقي له مرة'}</div></div>`;
-  }).join('')}</div>`;
+    return `<div class="lb"><div class="nm">${esc(pl.name||k)}</div><div class="meta" style="margin:0">${u.length ? 'استخدمها: ' + u.map(p => esc(data.matches[p.m].home) + ' × ' + esc(data.matches[p.m].away)).join('، ') : 'باقي له مرة'}</div>${u.length ? `<button class="btn sm" data-x2reset="${esc(k)}">تجديد</button>` : ''}</div>`;
+  }).join('')}<button class="btn" data-x2reset="*" style="width:100%;margin-top:10px">تجديد للكل</button></div>`;
 }
 
 function matchesView(){
   if (!me) return '<p class="empty">ادخل بالكود لتبدأ التوقع.</p>';
-  const list = Object.entries(data.matches).filter(([,m]) => !m.old && !m.hidden && !(m.result && m.time && dtl(m.time).slice(0,10) < today())).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
+  const list = Object.entries(data.matches).filter(([,m]) => !m.old && !m.hidden && !m.reviewed && !(m.result && m.time && dtl(m.time).slice(0,10) < today())).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
   if (!list.length) return '<p class="empty">ما فيه مباريات حاليًا. ينتظر المشرف يضيفها.</p>';
   const k = keyOf(me);
   const cards = list.map(([id,m]) => {
@@ -522,7 +522,15 @@ const importCard = () => `<div class="card"><b>مباريات الأسبوع ت�
   <div class="row" style="margin:10px 0">${[...Object.keys(CLUBS), ...myClubs().filter(k => !CLUBS[k])].map(k => `<label class="btn sm"><input type="checkbox" data-club="${esc(k)}" ${myClubs().includes(k)?'checked':''}> ${esc(k)}</label>`).join('')}</div>
   <button class="btn amber" id="imp" ${importing?'disabled':''}>جلب مباريات الأسبوع</button><div class="meta">${importMsg}</div>${importList.map(t => `<div class="meta">${esc(t)}</div>`).join('')}</div>`;
 
-let showHidden = false;
+function reviewView(){
+  const rs = Object.entries(data.matches).filter(([,m]) => m.result && !m.reviewed).sort((a,b) => (b[1].time||0)-(a[1].time||0));
+  if (!rs.length) return '';
+  const box = (i, v) => `<input type="text" inputmode="numeric" maxlength="2" style="width:64px" id="${i}" value="${v}">`;
+  return `<div class="card"><b>المراجعة النهائية (${rs.length})</b>${rs.map(([id,m]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+    <b>${esc(m.home||'')} × ${esc(m.away||'')}</b><div class="meta" style="text-align:right;margin:2px 0">${fmt(m.time)}</div>
+    <div class="row">${box('rh-'+id, m.result.h)}<span>:</span>${box('ra-'+id, m.result.a)}<button class="btn sm" data-res="${id}">تعديل النتيجة</button><button class="btn amber sm" data-ok="${id}">✓ تم التأكد</button></div></div>`).join('')}
+    <button class="btn" data-ok="*" style="width:100%;margin-top:12px">تم التأكد من الكل</button></div>`;
+}
 function adminView(){
   const ms = Object.entries(data.matches).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
   const ps = Object.entries(data.players);
@@ -541,8 +549,7 @@ function adminView(){
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mp" ${draft.p?'checked':''}> عليها جائزة</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mx" ${draft.x?'checked':''}> جائزة مضاعفة ×2</label>
     <button class="btn amber" id="addm" style="margin-top:6px">إضافة</button></div>
-  ${ms.some(([,m]) => m.hidden || m.old) ? `<button class="btn ghost sm" id="shh">${showHidden ? 'إخفاء المخفية' : 'عرض المخفية (' + ms.filter(([,m]) => m.hidden || m.old).length + ')'}</button>` : ''}
-  ${ms.filter(([,m]) => showHidden || !(m.hidden || m.old)).map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
+  ${ms.filter(([,m]) => !m.result && !m.reviewed).map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">شعار ${esc(m.home||'الفريق الأول')}</label>
       <div class="lgrow">${m.homeLogo?`<img src="${esc(m.homeLogo)}" alt="">`:''}<input type="file" accept="image/*" data-logo="${id}" data-side="home">${m.homeLogo?`<button class="btn red sm" data-rmlogo="${id}" data-side="home">حذف الشعار</button>`:''}</div>
       <label class="sub" style="display:block">شعار ${esc(m.away||'الفريق الثاني')}</label>
@@ -550,6 +557,7 @@ function adminView(){
     <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="2" style="width:64px" id="rh-${id}" value="${m.result?m.result.h:''}"><span>:</span><input type="text" inputmode="numeric" maxlength="2" style="width:64px" id="ra-${id}" value="${m.result?m.result.a:''}"><button class="btn sm" data-res="${id}">حفظ النتيجة</button><button class="btn ghost sm" data-lock="${id}">${m.locked?'فتح التوقع':'قفل التوقع'}</button><button class="btn ghost sm" data-prize="${id}">${m.prize?'إلغاء الجائزة':'إضافة جائزة'}</button><button class="btn ghost sm" data-double="${id}">${m.double?'إلغاء المضاعفة':'جائزة مضاعفة'}</button><button class="btn ghost sm" data-hide="${id}">${m.hidden?'إظهار':'إخفاء من القائمة'}</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">بداية التوقع</label><input type="datetime-local" id="op-${id}" value="${m.opens?dtl(m.opens):''}" style="margin:4px 0"><label class="sub" style="display:block">نهاية التوقع</label><input type="datetime-local" id="dl-${id}" value="${dl(m)?dtl(dl(m)):''}" style="margin:4px 0"><button class="btn sm" data-dl="${id}">حفظ مواعيد التوقع</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">ملاحظة المباراة</label><input type="text" id="nt-${id}" maxlength="200" value="${esc(m.note||'')}" style="margin:4px 0"><button class="btn sm" data-note="${id}">حفظ الملاحظة</button></div>${predList(id)}</div>`).join('')}
+  ${reviewView()}
   <button class="btn" id="recalc" style="width:100%;margin-bottom:12px">تحديث نقاط الترتيب</button>
   <button class="btn red" id="resetseason" style="width:100%;margin-bottom:12px">تصفير الموسم وبدء موسم جديد</button>
   <button class="btn red" id="resetpts" style="width:100%;margin-bottom:12px">تصفير النقاط وبدء أسبوع جديد</button>
@@ -571,7 +579,6 @@ function adminLoginView(){
 const timeEdits = {};
 function bind(){
   document.querySelectorAll('[data-board]').forEach(b => b.onclick = () => { boardMode = b.dataset.board; render(true); });
-  const shh = $('#shh'); if (shh) shh.onclick = () => { showHidden = !showHidden; render(true); };
   document.querySelectorAll('[id^="op-"],[id^="dl-"]').forEach(el => {
     if (el.id in timeEdits) el.value = timeEdits[el.id];
     el.oninput = el.onchange = () => { timeEdits[el.id] = el.value; };
@@ -607,7 +614,7 @@ function bind(){
     if (locked(data.matches[id])) return alert('أُغلق التوقع لهذي المباراة');
     if (notOpen(data.matches[id])) return alert('التوقع لم يفتح بعد');
     const p = keyOf(me);
-    const old = data.preds[id+'_'+p], extra = old && old.x2 ? {x2:true, x2m:old.x2m} : {};
+    const old = data.preds[id+'_'+p], extra = old && old.x2 ? {x2:true, x2m:old.x2m, x2at:old.x2at||0} : {};
     try { const doc = {m:id, p, h, a, at:Date.now(), uid:user.uid, c:pcode, ...extra}; await fs.collection('preds').doc(id+'_'+p).set(doc); data.preds[id+'_'+p] = doc; render(true); }
     catch(e){ alert('ما انحفظ التوقع. قد يكون الاسم مرتبطًا بجهاز آخر أو أُغلقت المباراة. (' + (e.code || e.message) + ')'); }
   });
@@ -618,10 +625,30 @@ function bind(){
     if (!old.x2 && x2Uses(p).length) return alert('استخدمت مضاعفة هذا الشهر');
     if (!old.x2 && !confirm('تستخدم مضاعفة الشهر على هذي المباراة؟')) return;
     const doc = {m:id, p, h:old.h, a:old.a, at:Date.now(), uid:user.uid, c:pcode};
-    if (!old.x2) { doc.x2 = true; doc.x2m = thisMonth(); }
+    if (!old.x2) { doc.x2 = true; doc.x2m = thisMonth(); doc.x2at = Date.now(); }
     b.disabled = true;
     try { await fs.collection('preds').doc(id+'_'+p).set(doc); data.preds[id+'_'+p] = doc; render(true); }
     catch(e){ alert('ما انحفظت المضاعفة (' + (e.code || e.message) + ')'); b.disabled = false; }
+  });
+  document.querySelectorAll('[data-x2reset]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.x2reset, keys = k === '*' ? Object.keys(data.players) : [k];
+    if (!confirm(k === '*' ? 'تجديد المضاعفة لكل اللاعبين؟' : 'تجديد المضاعفة لـ ' + ((data.players[k]||{}).name || k) + '؟')) return;
+    try {
+      const bt = fs.batch(), now = Date.now();
+      keys.forEach(x => bt.update(fs.collection('players').doc(x), {x2Reset: now}));
+      await bt.commit(); keys.forEach(x => data.players[x].x2Reset = now); render(true);
+    } catch(e){ alert('ما انحفظ التجديد (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    const all = b.dataset.ok === '*';
+    const ids = all ? Object.keys(data.matches).filter(id => data.matches[id].result && !data.matches[id].reviewed) : [b.dataset.ok];
+    if (!confirm(all ? 'تأكدت من كل النتائج؟' : 'تأكدت من النتيجة؟ المباراة بتختفي ونقاطها تبقى.')) return;
+    try {
+      await recompute();
+      const bt = fs.batch();
+      ids.forEach(id => bt.update(fs.collection('matches').doc(id), {reviewed:true}));
+      await bt.commit(); ids.forEach(id => data.matches[id].reviewed = true); render(true);
+    } catch(e){ alert('ما انحفظ (' + (e.code || e.message) + ')'); }
   });
   const addm = $('#addm'); if (addm) addm.onclick = async () => {
     const home=$('#mh').value.trim(), away=$('#ma').value.trim(), t=$('#mt').value, dt=$('#mdt').value;
