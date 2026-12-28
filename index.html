@@ -92,6 +92,12 @@ const dtl = ms => { const d = new Date(ms); return isNaN(d) ? '' : new Date(d.ge
 const nextHour = () => Math.ceil((Date.now()+1)/3600000)*3600000;
 const fmt = ms => isNaN(new Date(ms)) ? '' : new Date(ms).toLocaleString('ar-SA',{weekday:'long',hour:'2-digit',minute:'2-digit',day:'numeric',month:'long'});
 const dl = m => m.deadline || m.time;
+// الوقت ثم التاريخ ميلادي وهجري
+const bothDates = ms => {
+  const d = new Date(ms); if (isNaN(d)) return '';
+  const day = cal => d.toLocaleDateString('ar-SA-u-ca-' + cal, {day:'numeric', month:'long', year:'numeric'});
+  return d.toLocaleString('ar-SA', {weekday:'long', hour:'2-digit', minute:'2-digit'}) + '<br>' + day('gregory') + ' · ' + day('islamic-umalqura');
+};
 const today = () => dtl(Date.now()).slice(0,10);
 const hhmm = ms => dtl(ms).slice(11,16);
 const defTime = () => { const n = nextHour(); return dtl(n).slice(0,10) === today() ? hhmm(n) : '23:59'; };
@@ -203,7 +209,7 @@ async function claim(raw){
 function score(m, p, season){
   if (!m.result || !p || (m.old && !season)) return 0;
   const {h,a} = m.result;
-  const k = m.double ? 2 : 1;
+  const k = m.double || p.x2 ? 2 : 1;
   if (p.h===h && p.a===a) return 3*k;
   return Math.sign(p.h-p.a) === Math.sign(h-a) ? k : 0;
 }
@@ -221,7 +227,7 @@ async function recompute(){
 }
 function predList(id){
   const ps = Object.entries(data.preds).filter(([d,p]) => p.m === id);
-  const rows = ps.map(([d,p]) => `<div class="lb"><div class="nm">${esc((data.players[p.p]&&data.players[p.p].name)||p.p)}</div><div class="pts" style="color:var(--accent)">${p.h} - ${p.a}</div><button class="btn red sm" data-delpred="${esc(d)}">حذف</button></div>`).join('');
+  const rows = ps.map(([d,p]) => `<div class="lb"><div class="nm">${esc((data.players[p.p]&&data.players[p.p].name)||p.p)}</div><div class="pts" style="color:var(--accent)">${p.h} - ${p.a}${p.x2?' ⚡×2':''}</div><button class="btn red sm" data-delpred="${esc(d)}">حذف</button></div>`).join('');
   return `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px"><div class="row between"><div class="meta" style="margin:6px 0">${ps.length} توقع</div>${ps.length?`<button class="btn red sm" data-resetm="${id}">حذف كل التوقعات</button>`:''}</div>${rows}</div>`;
 }
 const locked = m => m.locked === true || !!m.result || (dl(m) && Date.now() >= dl(m));
@@ -270,6 +276,21 @@ function loginView(){
     <div class="row" style="margin-top:8px"><button class="btn amber" id="go">دخول</button><button class="btn ghost" id="ain">دخول المشرف</button></div></div>`;
 }
 
+// مضاعفة اللاعب: مرة كل شهر ميلادي (ما تنحسب على مباراة مضاعفة من الأساس)
+const thisMonth = () => dtl(Date.now()).slice(0,7);
+const daysLeft = () => { const d = new Date(); return Math.ceil((new Date(d.getFullYear(), d.getMonth()+1, 1) - d) / 86400000); };
+const x2Uses = k => Object.values(data.preds).filter(p => p.p === k && p.x2 && p.x2m === thisMonth() && data.matches[p.m] && !data.matches[p.m].double);
+function x2Card(k){
+  const u = x2Uses(k)[0], m = u && data.matches[u.m];
+  return `<div class="card" style="text-align:center"><b>⚡ مضاعفة الشهر ×2</b><div class="meta">${m ? 'استخدمتها على ' + esc(m.home) + ' × ' + esc(m.away) + ' · تتجدد بعد ' + daysLeft() + ' يوم' : 'متاحة لك مرة وحدة · باقي ' + daysLeft() + ' يوم وتتجدد'}</div></div>`;
+}
+function x2Admin(){
+  return `<div class="card"><b>⚡ مضاعفة الشهر</b><div class="meta">تتجدد بعد ${daysLeft()} يوم</div>${Object.entries(data.players).map(([k,pl]) => {
+    const u = x2Uses(k);
+    return `<div class="lb"><div class="nm">${esc(pl.name||k)}</div><div class="meta" style="margin:0">${u.length ? 'استخدمها: ' + u.map(p => esc(data.matches[p.m].home) + ' × ' + esc(data.matches[p.m].away)).join('، ') : 'باقي له مرة'}</div></div>`;
+  }).join('')}</div>`;
+}
+
 function matchesView(){
   if (!me) return '<p class="empty">ادخل بالكود لتبدأ التوقع.</p>';
   const list = Object.entries(data.matches).filter(([,m]) => !m.old && !m.hidden && !(m.result && m.time && dtl(m.time).slice(0,10) < today())).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
@@ -277,7 +298,7 @@ function matchesView(){
   const k = keyOf(me);
   const cards = list.map(([id,m]) => {
     const p = data.preds[id+'_'+k], early = notOpen(m), lock = locked(m) || early;
-    const when = m.time ? fmt(m.time) : '';
+    const when = m.time ? bothDates(m.time) : '';
     const dlLine = (!m.result && !lock && dl(m)) ? `<div class="meta" style="margin-top:4px">آخر وقت للتوقع: ${fmt(dl(m))}</div><div class="meta"><span class="cd" data-cd="${dl(m)}">${left(dl(m))}</span></div>` : '';
     const mid = m.result ? `<span class="final">${m.result.h} - ${m.result.a}</span>`
       : `<div class="score"><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="h" value="${p?p.h:''}" ${lock?'disabled':''}><span>:</span><input type="text" inputmode="numeric" maxlength="2" data-m="${id}" data-s="a" value="${p?p.a:''}" ${lock?'disabled':''}></div>`;
@@ -285,11 +306,14 @@ function matchesView(){
     const note = m.result ? (p ? `توقعك ${p.h}-${p.a} · <span class="pts">+${score(m,p)}</span>` : 'ما توقعت هذي المباراة')
       : lock ? 'أُغلق التوقع' + (p ? ' · ' + doneTag : '') : `${doneTag}<button class="btn amber sm" data-save="${id}">${p?'تعديل التوقع':'حفظ التوقع'}</button>`;
     const hot = m.double || m.prize || /نهائي/.test((m.note||'').replace('نصف نهائي','').replace('ربع نهائي',''));
-    const h = `<div class="card${hot?' hot':''}"><div class="teams"><div class="team">${logo(m.homeLogo)}<span>${esc(m.home||'')}</span></div>${mid}<div class="team">${logo(m.awayLogo)}<span>${esc(m.away||'')}</span></div></div><div class="meta">${when}${m.double?'<span class="prize">جائزة مضاعفة ×2</span>':m.prize?'<span class="prize">عليها جائزة</span>':''}</div>${m.note?`<div class="meta" style="margin-top:4px">${esc(m.note)}</div>`:''}${dlLine}<div class="meta">${early && !m.result ? 'يفتح التوقع: ' + fmt(m.opens) : note}</div></div>`;
+    const used = x2Uses(k)[0];
+    const x2 = m.double ? '' : (p && p.x2) ? `<div class="meta"><span class="prize">⚡ ضاعفت نقاطك ×2</span>${!lock && !m.result ? ` <button class="btn ghost sm" data-x2="${id}">إلغاء</button>` : ''}</div>`
+      : (p && !lock && !m.result && !used) ? `<div class="meta"><button class="btn sm" data-x2="${id}">⚡ ضاعف نقاطي ×2</button></div>` : '';
+    const h = `<div class="card${hot?' hot':''}"><div class="teams"><div class="team">${logo(m.homeLogo)}<span>${esc(m.home||'')}</span></div>${mid}<div class="team">${logo(m.awayLogo)}<span>${esc(m.away||'')}</span></div></div><div class="meta">${when}${m.double?'<span class="prize">جائزة مضاعفة ×2</span>':m.prize?'<span class="prize">عليها جائزة</span>':''}</div>${m.note?`<div class="meta" style="margin-top:4px">${esc(m.note)}</div>`:''}${dlLine}<div class="meta">${early && !m.result ? 'يفتح التوقع: ' + fmt(m.opens) : note}</div>${x2}</div>`;
     return {d: m.time ? dtl(m.time).slice(0,10) : '', h};
   });
   let last = null;
-  return cards.map(c => {
+  return x2Card(k) + cards.map(c => {
     const hd = c.d !== last ? `<div style="margin:20px 4px 10px;font-weight:600;color:var(--accent)">${dayLabel(c.d)}</div>` : '';
     last = c.d; return hd + c.h;
   }).join('');
@@ -529,6 +553,7 @@ function adminView(){
   <button class="btn" id="recalc" style="width:100%;margin-bottom:12px">تحديث نقاط الترتيب</button>
   <button class="btn red" id="resetseason" style="width:100%;margin-bottom:12px">تصفير الموسم وبدء موسم جديد</button>
   <button class="btn red" id="resetpts" style="width:100%;margin-bottom:12px">تصفير النقاط وبدء أسبوع جديد</button>
+  ${x2Admin()}
   <div class="card"><b>اللاعبون والأكواد</b>
     <div class="row" style="margin:8px 0"><input type="text" id="np" maxlength="24" placeholder="اسم اللاعب" style="flex:1;margin:0"><button class="btn amber sm" id="newp">إنشاء كود</button></div>
     ${ps.length?ps.map(([k,p])=>{ const c = codeOf(k); return `<div class="lb"><div class="nm">${esc(p.name||k)}</div>${c?`<button class="btn sm" data-copy="${c}" dir="ltr" style="letter-spacing:.15em">${c}</button>`:''}<button class="btn ghost sm" data-newcode="${k}">${c?'كود جديد':'إنشاء كود'}</button><button class="btn red sm" data-delp="${k}">حذف</button></div>`; }).join(''):'<p class="empty">لا أحد بعد</p>'}</div>`;
@@ -582,8 +607,21 @@ function bind(){
     if (locked(data.matches[id])) return alert('أُغلق التوقع لهذي المباراة');
     if (notOpen(data.matches[id])) return alert('التوقع لم يفتح بعد');
     const p = keyOf(me);
-    try { await fs.collection('preds').doc(id+'_'+p).set({m:id, p, h, a, at:Date.now(), uid:user.uid, c:pcode}); data.preds[id+'_'+p] = {m:id, p, h, a, uid:user.uid}; render(true); }
+    const old = data.preds[id+'_'+p], extra = old && old.x2 ? {x2:true, x2m:old.x2m} : {};
+    try { const doc = {m:id, p, h, a, at:Date.now(), uid:user.uid, c:pcode, ...extra}; await fs.collection('preds').doc(id+'_'+p).set(doc); data.preds[id+'_'+p] = doc; render(true); }
     catch(e){ alert('ما انحفظ التوقع. قد يكون الاسم مرتبطًا بجهاز آخر أو أُغلقت المباراة. (' + (e.code || e.message) + ')'); }
+  });
+  document.querySelectorAll('[data-x2]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.x2, p = keyOf(me), old = data.preds[id+'_'+p], m = data.matches[id];
+    if (!old || !m || m.double) return;
+    if (locked(m) || notOpen(m)) return alert('أُغلق التوقع لهذي المباراة');
+    if (!old.x2 && x2Uses(p).length) return alert('استخدمت مضاعفة هذا الشهر');
+    if (!old.x2 && !confirm('تستخدم مضاعفة الشهر على هذي المباراة؟')) return;
+    const doc = {m:id, p, h:old.h, a:old.a, at:Date.now(), uid:user.uid, c:pcode};
+    if (!old.x2) { doc.x2 = true; doc.x2m = thisMonth(); }
+    b.disabled = true;
+    try { await fs.collection('preds').doc(id+'_'+p).set(doc); data.preds[id+'_'+p] = doc; render(true); }
+    catch(e){ alert('ما انحفظت المضاعفة (' + (e.code || e.message) + ')'); b.disabled = false; }
   });
   const addm = $('#addm'); if (addm) addm.onclick = async () => {
     const home=$('#mh').value.trim(), away=$('#ma').value.trim(), t=$('#mt').value, dt=$('#mdt').value;
