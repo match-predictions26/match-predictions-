@@ -144,7 +144,7 @@ auth.onAuthStateChanged(u => {
   const wasAdmin = isAdmin;
   user = u; isAdmin = !!u.email && u.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
   if (isAdmin) { showAdminLogin = false; if (!wasAdmin) tab = 'admin'; }
-  checkMine(); listenPreds(); listenShared(); listenCodes(); listenFeedback(); render(true); autoImport();
+  checkMine(); listenPreds(); listenShared(); listenCodes(); render(true); autoImport();
 });
 
 setTimeout(() => { if (!user && !authErr) { authErr = 'timeout'; render(true); } }, 8000);
@@ -283,10 +283,9 @@ function render(force){
     <div class="tabs">
       <button class="${tab==='matches'?'on':''}" data-tab="matches">المباريات</button>
       <button class="${tab==='board'?'on':''}" data-tab="board">الترتيب</button>
-      <button class="${tab==='contact'?'on':''}" data-tab="contact">تواصل${isAdmin && Object.keys(data.feedback||{}).length ? ' (' + Object.keys(data.feedback).length + ')' : ''}</button>
       ${isAdmin?`<button class="${tab==='admin'?'on':''}" data-tab="admin">المشرف</button>`:''}
     </div>
-    ${tab==='admin'&&isAdmin?adminView():tab==='board'?boardView():tab==='contact'?contactView():matchesView()}
+    ${tab==='admin'&&isAdmin?adminView():tab==='board'?boardView():matchesView()}
     <div class="row between" style="margin-top:18px">
       ${me?'<button class="btn ghost sm" id="out">خروج</button>':'<span></span>'}
       ${isAdmin?'<button class="btn ghost sm" id="aout">خروج المشرف</button>':'<button class="btn ghost sm" id="ain">دخول المشرف</button>'}
@@ -557,50 +556,6 @@ function reviewView(){
     <div class="row">${box('rh-'+id, m.result.h)}<span>:</span>${box('ra-'+id, m.result.a)}<button class="btn sm" data-res="${id}">تعديل النتيجة</button><button class="btn amber sm" data-ok="${id}">✓ تم التأكد</button></div></div>`).join('')}
     <button class="btn" data-ok="*" style="width:100%;margin-top:12px">تم التأكد من الكل</button></div>`;
 }
-// الاقتراحات والاستفسارات والمشاكل
-const FB_TYPES = {sug:'الاقتراحات', ask:'الاستفسارات', bug:'المشاكل'};
-const fbDraft = {sug:{text:''}, ask:{text:''}, bug:{text:''}};
-const MAX_FILE = 600*1024;
-const readAttach = file => new Promise((res, rej) => {
-  const fr = new FileReader();
-  fr.onerror = () => rej(new Error('تعذرت قراءة الملف'));
-  if (!file.type.startsWith('image/')) {
-    if (file.size > MAX_FILE) return rej(new Error('الملف كبير، الحد 600 كيلوبايت'));
-    fr.onload = () => res({name:file.name, data:'data:application/octet-stream;base64,' + fr.result.split(',')[1]});
-  } else fr.onload = () => {
-    const img = new Image();
-    img.onerror = () => rej(new Error('تعذرت قراءة الصورة'));
-    img.onload = () => {
-      const r = Math.min(1000/img.width, 1000/img.height, 1), c = document.createElement('canvas');
-      c.width = Math.round(img.width*r); c.height = Math.round(img.height*r);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
-      const out = c.toDataURL('image/jpeg', .7);
-      out.length > 900000 ? rej(new Error('الصورة كبيرة')) : res({name:file.name, data:out});
-    };
-    img.src = fr.result;
-  };
-  fr.readAsDataURL(file);
-});
-let unsubFb = null;
-function listenFeedback(){
-  if (!isAdmin) { if (unsubFb) { unsubFb(); unsubFb = null; } data.feedback = {}; return; }
-  if (unsubFb) return;
-  unsubFb = fs.collection('feedback').onSnapshot(s => { const o = {}; s.forEach(d => o[d.id] = d.data()); data.feedback = o; render(); },
-    e => { unsubFb = null; console.warn(e); });
-}
-function contactView(){
-  if (isAdmin) {
-    const all = Object.entries(data.feedback||{}).sort((a,b) => b[1].at - a[1].at);
-    return Object.entries(FB_TYPES).map(([t,title]) => { const l = all.filter(([,f]) => f.type === t); return `<div class="card"><b>${title} (${l.length})</b>${l.map(([id,f]) => {
-      const u = String(f.file||''), att = !u.startsWith('data:') ? '' : u.startsWith('data:image/') ? `<img src="${esc(u)}" alt="" style="max-width:100%;border-radius:10px;margin-top:8px">` : '';
-      return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="row between"><b>${esc(f.name||'')}</b><button class="btn red sm" data-delfb="${esc(id)}">حذف</button></div><div class="meta" style="text-align:right;margin:2px 0">${fmt(f.at)}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(f.text||'')}</div>${att}${u.startsWith('data:') ? `<a class="btn sm" style="display:inline-block;margin-top:8px;text-decoration:none" href="${esc(u)}" download="${esc(f.fileName||'file')}">تنزيل المرفق</a>` : ''}</div>`; }).join('') || '<div class="meta">ما وصلك شي</div>'}</div>`; }).join('');
-  }
-  return Object.entries(FB_TYPES).map(([t,title]) => `<div class="card"><b>${title}</b>
-    <textarea data-fbtext="${t}" maxlength="1000" rows="3" placeholder="اكتب هنا" style="width:100%;margin:8px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit">${esc(fbDraft[t].text)}</textarea>
-    <label class="sub" style="display:block">صورة أو ملف (اختياري): ${fbDraft[t].file ? esc(fbDraft[t].file.name) : ''}</label>
-    <div class="lgrow"><input type="file" data-fbfile="${t}"></div>
-    <button class="btn amber sm" data-fbsend="${t}">إرسال</button></div>`).join('');
-}
 function adminView(){
   const ms = Object.entries(data.matches).sort((a,b)=>(a[1].time||0)-(b[1].time||0));
   const ps = Object.entries(data.players);
@@ -737,26 +692,6 @@ function bind(){
     }
     try { await setPoints(k, week, season); render(true); }
     catch(e){ alert('ما انحفظت النقاط (' + (e.code || e.message) + ')'); }
-  });
-  document.querySelectorAll('[data-fbtext]').forEach(el => el.oninput = () => { fbDraft[el.dataset.fbtext].text = el.value; });
-  document.querySelectorAll('[data-fbfile]').forEach(el => el.onchange = async () => {
-    const f = el.files[0], d = fbDraft[el.dataset.fbfile]; if (!f) return;
-    try { d.file = await readAttach(f); el.blur(); render(true); }
-    catch(e){ el.value = ''; alert(e.message); }
-  });
-  document.querySelectorAll('[data-fbsend]').forEach(b => b.onclick = async () => {
-    const t = b.dataset.fbsend, d = fbDraft[t], text = d.text.trim();
-    if (!text && !d.file) return alert('اكتب شي أو أرفق ملف');
-    b.disabled = true;
-    const doc = {type:t, name:me, text, at:Date.now(), uid:user.uid};
-    if (d.file) { doc.file = d.file.data; doc.fileName = d.file.name; }
-    try { await fs.collection('feedback').add(doc); fbDraft[t] = {text:''}; render(true); alert('وصلت للمشرف'); }
-    catch(e){ alert('ما انرسلت (' + (e.code || e.message) + ')'); b.disabled = false; }
-  });
-  document.querySelectorAll('[data-delfb]').forEach(b => b.onclick = async () => {
-    if (!confirm('حذف الرسالة؟')) return;
-    try { await fs.collection('feedback').doc(b.dataset.delfb).delete(); }
-    catch(e){ alert('ما انحذفت (' + (e.code || e.message) + ')'); }
   });
   const addm = $('#addm'); if (addm) addm.onclick = async () => {
     const home=$('#mh').value.trim(), away=$('#ma').value.trim(), t=$('#mt').value, dt=$('#mdt').value;
