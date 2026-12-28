@@ -102,7 +102,7 @@ const today = () => dtl(Date.now()).slice(0,10);
 const hhmm = ms => dtl(ms).slice(11,16);
 const defTime = () => { const n = nextHour(); return dtl(n).slice(0,10) === today() ? hhmm(n) : '23:59'; };
 let draft = {h:'',a:'',dt:'',t:'',s:'',e:'',p:false,n:'',x:false,hl:'',al:''};
-const num = v => { const n = parseInt(v,10); return Number.isInteger(n) && n>=0 ? n : null; };
+const num = v => { const n = parseInt(String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)),10); return Number.isInteger(n) && n>=0 ? n : null; };
 
 /* ===== الشعارات ===== */
 const logo = u => u ? `<img class="logo" src="${esc(u)}" alt="">` : '';
@@ -217,13 +217,38 @@ let boardMode = 'week';
 function board(){
   return Object.entries(data.players).map(([k,p]) => ({name:p.name||k, pts:(boardMode==='season' ? p.season : p.pts)||0})).sort((a,b)=>b.pts-a.pts);
 }
-async function recompute(){
+function computed(){
   const t = {}, se = {};
   Object.keys(data.players).forEach(k => { t[k] = 0; se[k] = 0; });
   Object.values(data.preds).forEach(p => { const m = data.matches[p.m]; if (m && (p.p in t)) { t[p.p] += score(m,p); if (!m.oldSeason) se[p.p] += score(m,p,true); } });
-  const b = fs.batch();
-  Object.keys(t).forEach(k => { const x = data.players[k]; if ((x.pts||0) !== t[k] || (x.season||0) !== se[k]) b.update(fs.collection('players').doc(k), {pts:t[k], season:se[k]}); });
+  return {t, se};
+}
+async function recompute(){
+  const {t, se} = computed(), b = fs.batch();
+  Object.keys(t).forEach(k => { const x = data.players[k], w = t[k] + (x.adj||0), sn = se[k] + (x.adjS||0);
+    if ((x.pts||0) !== w || (x.season||0) !== sn) b.update(fs.collection('players').doc(k), {pts:w, season:sn}); });
   await b.commit();
+}
+// يضبط نقاط لاعب على رقم يحدده المشرف (null = بدون تغيير)
+async function setPoints(k, week, season){
+  const {t, se} = computed(), x = data.players[k];
+  let adj = x.adj||0, adjS = x.adjS||0;
+  if (week !== null) { const nw = week - t[k]; adjS += nw - adj; adj = nw; }
+  if (season !== null) adjS = season - se[k];
+  const up = {adj, adjS, pts:t[k]+adj, season:se[k]+adjS};
+  await fs.collection('players').doc(k).update(up);
+  Object.assign(x, up);
+}
+async function clearAdj(fields){
+  const b = fs.batch();
+  Object.keys(data.players).forEach(k => b.update(fs.collection('players').doc(k), fields));
+  await b.commit();
+  Object.values(data.players).forEach(x => Object.assign(x, fields));
+}
+function pointsAdmin(){
+  return `<div class="card"><b>تعديل نقاط اللاعبين</b>${Object.entries(data.players).map(([k,p]) => `<div style="border-top:1px solid var(--line);padding:8px 0;margin-top:8px">
+    <div class="row between"><b>${esc(p.name||k)}</b><span class="meta" style="margin:0">الأسبوع ${p.pts||0} · الموسم ${p.season||0}</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn sm" data-pts="week" data-k="${esc(k)}">تحديد الأسبوع</button><button class="btn sm" data-pts="season" data-k="${esc(k)}">تحديد الموسم</button><button class="btn red sm" data-pts="zero" data-k="${esc(k)}">تصفير</button></div></div>`).join('')}</div>`;
 }
 function predList(id){
   const ps = Object.entries(data.preds).filter(([d,p]) => p.m === id);
@@ -561,6 +586,7 @@ function adminView(){
   <button class="btn" id="recalc" style="width:100%;margin-bottom:12px">تحديث نقاط الترتيب</button>
   <button class="btn red" id="resetseason" style="width:100%;margin-bottom:12px">تصفير الموسم وبدء موسم جديد</button>
   <button class="btn red" id="resetpts" style="width:100%;margin-bottom:12px">تصفير النقاط وبدء أسبوع جديد</button>
+  ${pointsAdmin()}
   ${x2Admin()}
   <div class="card"><b>اللاعبون والأكواد</b>
     <div class="row" style="margin:8px 0"><input type="text" id="np" maxlength="24" placeholder="اسم اللاعب" style="flex:1;margin:0"><button class="btn amber sm" id="newp">إنشاء كود</button></div>
@@ -650,6 +676,23 @@ function bind(){
       await bt.commit(); ids.forEach(id => data.matches[id].reviewed = true); render(true);
     } catch(e){ alert('ما انحفظ (' + (e.code || e.message) + ')'); }
   });
+  document.querySelectorAll('[data-pts]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.k, type = b.dataset.pts, pl = data.players[k], name = pl.name || k;
+    if (!predsReady) return alert('انتظر ثواني لين تتحمل التوقعات');
+    let week = null, season = null;
+    if (type === 'zero') {
+      if (!confirm('تصفير نقاط ' + name + ' في الأسبوع والموسم؟')) return;
+      week = 0; season = 0;
+    } else {
+      const v = prompt('نقاط ' + name + (type === 'week' ? ' لهذا الأسبوع' : ' للموسم'), (type === 'week' ? pl.pts : pl.season) || 0);
+      if (v === null) return;
+      const n = num(v);
+      if (n === null) return alert('اكتب رقم صحيح');
+      if (type === 'week') week = n; else season = n;
+    }
+    try { await setPoints(k, week, season); render(true); }
+    catch(e){ alert('ما انحفظت النقاط (' + (e.code || e.message) + ')'); }
+  });
   const addm = $('#addm'); if (addm) addm.onclick = async () => {
     const home=$('#mh').value.trim(), away=$('#ma').value.trim(), t=$('#mt').value, dt=$('#mdt').value;
     if (!home||!away||!t||!dt) return alert('عبّ كل الحقول');
@@ -726,6 +769,7 @@ function bind(){
         await b.commit(); ids.forEach(id => data.matches[id].old = true);
       }
       step = 'تحديث نقاط اللاعبين';
+      await clearAdj({adj:0});
       await recompute(); render(true);
       // سجل الفائزين منفصل حتى لا يوقف التصفير لو رُفض
       step = 'حفظ سجل الفائزين';
@@ -744,6 +788,7 @@ function bind(){
       ids.forEach(id => b.update(fs.collection('matches').doc(id), {old:true, oldSeason:true}));
       if (mx > 0) b.set(fs.collection('rounds').doc(), {at:Date.now(), season:true, winners:all.filter(r => r.pts === mx), top:all.slice(0,3)});
       await b.commit(); ids.forEach(id => Object.assign(data.matches[id], {old:true, oldSeason:true}));
+      await clearAdj({adj:0, adjS:0});
       await recompute(); render(true);
     } catch(e){ alert('ما تم تصفير الموسم (' + (e.code || e.message) + ')'); rss.disabled = false; }
   };
@@ -751,8 +796,11 @@ function bind(){
   document.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => {
     const id=b.dataset.res, h=num($('#rh-'+id).value), a=num($('#ra-'+id).value);
     if (h===null||a===null) return alert('اكتب النتيجة كاملة');
-    await fs.collection('matches').doc(id).update({result:{h,a}, locked:true});
-    data.matches[id].result = {h,a}; await recompute();
+    try {
+      await fs.collection('matches').doc(id).update({result:{h,a}, locked:true});
+      data.matches[id].result = {h,a}; await recompute(); render(true);
+      alert('انحفظت النتيجة وانحسبت النقاط من جديد');
+    } catch(e){ alert('ما انحفظت النتيجة (' + (e.code || e.message) + ')'); }
   });
   document.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => fs.collection('matches').doc(b.dataset.lock).update({locked: !data.matches[b.dataset.lock].locked}));
   document.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => fs.collection('matches').doc(b.dataset.hide).update({hidden: !data.matches[b.dataset.hide].hidden}));
