@@ -517,8 +517,8 @@ function adminView(){
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mp" ${draft.p?'checked':''}> عليها جائزة</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" id="mx" ${draft.x?'checked':''}> جائزة مضاعفة ×2</label>
     <button class="btn amber" id="addm" style="margin-top:6px">إضافة</button></div>
-  ${ms.some(([,m]) => m.hidden) ? `<button class="btn ghost sm" id="shh">${showHidden ? 'إخفاء المخفية' : 'عرض المخفية (' + ms.filter(([,m]) => m.hidden).length + ')'}</button>` : ''}
-  ${ms.filter(([,m]) => showHidden || !m.hidden).map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
+  ${ms.some(([,m]) => m.hidden || m.old) ? `<button class="btn ghost sm" id="shh">${showHidden ? 'إخفاء المخفية' : 'عرض المخفية (' + ms.filter(([,m]) => m.hidden || m.old).length + ')'}</button>` : ''}
+  ${ms.filter(([,m]) => showHidden || !(m.hidden || m.old)).map(([id,m])=>`<div class="card"><div class="row between"><b>${esc(m.home||'')} × ${esc(m.away||'')}${m.old?' <span class="sub">(مؤرشفة)</span>':''}${m.hidden?' <span class="sub">(مخفية)</span>':''}</b><button class="btn red sm" data-delm="${id}">حذف</button></div>
     <div style="margin-top:8px"><label class="sub" style="display:block">شعار ${esc(m.home||'الفريق الأول')}</label>
       <div class="lgrow">${m.homeLogo?`<img src="${esc(m.homeLogo)}" alt="">`:''}<input type="file" accept="image/*" data-logo="${id}" data-side="home">${m.homeLogo?`<button class="btn red sm" data-rmlogo="${id}" data-side="home">حذف الشعار</button>`:''}</div>
       <label class="sub" style="display:block">شعار ${esc(m.away||'الفريق الثاني')}</label>
@@ -649,18 +649,23 @@ function bind(){
     const top = board()[0];
     if (!confirm('تصفير كل النقاط وبدء أسبوع جديد؟' + (top && top.pts ? '\nالأول الحين: ' + top.name + ' (' + top.pts + ' نقطة)' : '') + '\nالمباريات المنتهية تنأرشف وتختفي من شاشة اللاعبين. ترتيب الموسم ما يتصفر.')) return;
     rst.disabled = true;
+    let step = '';
     try {
       const ids = Object.keys(data.matches).filter(id => data.matches[id].result && !data.matches[id].old);
       const bd = board(), mx = bd[0] ? bd[0].pts : 0;
       const rec = mx > 0 ? {at:Date.now(), winners:bd.filter(r => r.pts === mx), top:bd.slice(0,3)} : null;
-      if (ids.length || rec) {
+      step = 'أرشفة المباريات';
+      if (ids.length) {
         const b = fs.batch();
         ids.forEach(id => b.update(fs.collection('matches').doc(id), {old:true}));
-        if (rec) b.set(fs.collection('rounds').doc(), rec);
         await b.commit(); ids.forEach(id => data.matches[id].old = true);
       }
+      step = 'تحديث نقاط اللاعبين';
       await recompute(); render(true);
-    } catch(e){ alert('ما تم التصفير (' + (e.code || e.message) + ')'); rst.disabled = false; }
+      // سجل الفائزين منفصل حتى لا يوقف التصفير لو رُفض
+      step = 'حفظ سجل الفائزين';
+      if (rec) await fs.collection('rounds').doc().set(rec);
+    } catch(e){ alert('فشلت خطوة: ' + step + ' (' + (e.code || e.message) + ')'); rst.disabled = false; }
   };
   const rss = $('#resetseason'); if (rss) rss.onclick = async () => {
     if (!confirm('تصفير ترتيب الموسم والأسبوع؟ ما تقدر ترجعها.')) return;
